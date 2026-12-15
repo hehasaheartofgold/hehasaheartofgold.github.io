@@ -285,3 +285,19 @@ body.flash{
   opacity:1;
   transition:opacity 0.3s ease 0.2s;
 }
+
+/* 컨트롤러 속 버튼을 안 누르고 있을 때 안내 (대기 화면·쉬는 중, 2026-12-16) — 화면 가운데, .guide와 같은 글자 */
+.hold-guide{
+  position:absolute;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:24px;
+  font-weight:100;
+  letter-spacing:1px;
+  color:#000;
+  white-space:nowrap;
+  pointer-events:none;
+  z-index:6;
+  opacity:0;
+  transition:opacity 0.2s ease;
+}
+.hold-guide.show{ opacity:1; transition:opacity 0.3s ease 0.3s; }

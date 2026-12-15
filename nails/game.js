@@ -106,7 +106,7 @@
     return px * CROP_H / fingerHeightPx;
   }
 
-  const nailImg = new Image();
+  let nailImg = new Image();   // 손톱색 바꾸면 새 색 그림으로 교체되므로 let (2026-12-16)
   let imgReady = false;
   nailImg.onload = () => {
     imgReady = true;
@@ -120,13 +120,16 @@
   // 맞추면 원본과 같은 위치에 겹쳐진다고 함 — 그래서 CROP_H 기준 바닥 정렬로 그림.
   const CUT_SVG_W = 2455.99, CUT_SVG_H = 3445.53;
   const CUT_Y_OFFSET = CROP_H - CUT_SVG_H;
-  const nailCutImg = new Image();
+  let nailCutImg = new Image();
   let cutImgReady = false;
   nailCutImg.onload = () => { cutImgReady = true; };
   nailCutImg.src = 'images/nail-cut.svg?v=2';
 
+  // 캔버스별로 마지막에 그린 상태 — 손톱색이 바뀌면 같은 모양 그대로 새 색으로 다시 그림
+  const nailDrawState = new Map();   // ctx -> { perfect: true } | { cutBoundaryY }
   function drawPerfectNail(targetCtx){
     if(!cutImgReady) return false;
+    nailDrawState.set(targetCtx, { perfect: true });
     targetCtx.clearRect(0, 0, CROP_W, CROP_H);
     // [버그 수정 2026-11-14] nail-cut.svg는 width/height 없이 viewBox만 있어서 사파리(아이패드)가
     // 원래 크기를 300×150으로 봄 → "원본에서 2456×3446만큼 잘라 그리기"가 아주 작게 나왔음.
@@ -138,12 +141,46 @@
 
   function drawNail(targetCtx, cutBoundaryY){
     if(!imgReady) return;
+    nailDrawState.set(targetCtx, { cutBoundaryY });
     targetCtx.clearRect(0, 0, CROP_W, CROP_H);
     targetCtx.drawImage(nailImg, CROP_X, CROP_Y, CROP_W, CROP_H, 0, 0, CROP_W, CROP_H);
     targetCtx.save();
     targetCtx.globalCompositeOperation = 'destination-out';
     targetCtx.fillRect(0, 0, CROP_W, Math.max(0, cutBoundaryY - CROP_Y));
     targetCtx.restore();
+  }
+
+  // ===== 손톱색 랜덤 바꾸기 (옆 파란 버튼, 2026-12-16 — 예전 9fc322b의 5번 버튼 기능을 되살림) =====
+  // 두 SVG 모두 손톱 면은 #feefd9 한 색 → SVG 글자에서 그 색만 바꿔 새 그림으로 교체. 이미 떨어진 조각은 그때 색 그대로.
+  // SVG 글자는 fetch로 받음 — 전시 앱(app://)·웹(https)에선 되고, 파일을 직접 연 file://에선 안 됨(눌러도 무반응)
+  const NAIL_FILL = '#feefd9';
+  let nailSvgText = null, nailCutSvgText = null;
+  fetch('images/nail.svg').then(r => r.text()).then(t => { nailSvgText = t; }).catch(() => {});
+  fetch('images/nail-cut.svg?v=2').then(r => r.text()).then(t => { nailCutSvgText = t; }).catch(() => {});
+  let nailHue = null, nailColorLoadId = 0;
+  const svgWithNailColor = (text, color) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text.split(NAIL_FILL).join(color));
+  function changeNailColor(){
+    if(!nailSvgText || !nailCutSvgText) return;
+    let hue;   // 직전 색과 색상환에서 60도 이상 떨어뜨림(눌렀는데 안 바뀐 것처럼 안 보이게)
+    do { hue = Math.floor(Math.random() * 360); }
+    while(nailHue !== null && Math.min(Math.abs(hue - nailHue), 360 - Math.abs(hue - nailHue)) < 60);
+    nailHue = hue;
+    const color = `hsl(${hue}, 80%, 65%)`;
+    const loadId = ++nailColorLoadId;
+    const img = new Image(), cutImg = new Image();
+    let pending = 2;
+    const onBoth = () => {
+      if(--pending > 0 || loadId !== nailColorLoadId) return;   // 연타하면 마지막 색만
+      nailImg = img; nailCutImg = cutImg; imgReady = cutImgReady = true;
+      for(const ctx of [ctxs.A, ctxs.B]){
+        const st = nailDrawState.get(ctx);
+        if(st && st.perfect) drawPerfectNail(ctx);
+        else drawNail(ctx, st ? st.cutBoundaryY : NAIL_TOP_SVG);
+      }
+    };
+    img.onload = onBoth; cutImg.onload = onBoth;
+    img.src = svgWithNailColor(nailSvgText, color);
+    cutImg.src = svgWithNailColor(nailCutSvgText, color);
   }
 
   // 잘려나가는 조각 — Matter.js로 실제 낙하/충돌하며 쌓이는 버전.
@@ -641,7 +678,7 @@
   let releasedAt = null;  // 버튼을 뗀 시각 (떼짐 여유 계산)
   let endedAt = 0;
   let mustRelease = false; // 목숨을 다 잃어 끝났으면 손을 한 번 떼야 새 판
-  const isDevKey = (e) => e.code === 'KeyM' || /^F\d+$/.test(e.key) || e.metaKey || e.ctrlKey;
+  const isDevKey = (e) => e.code === 'KeyM' || /^F\d+$/.test(e.key) || e.metaKey || e.ctrlKey || (devUiOn && e.code === 'KeyB');   // B = dev ui에서 색 버튼 배우기
   document.addEventListener('keydown', (e)=>{
     if(isDevKey(e)) return;
     if(e.code === 'Space') e.preventDefault();
@@ -657,21 +694,39 @@
   document.addEventListener('pointercancel', ()=>{ pointerDown = false; });
 
   // Gamepad API는 이벤트가 아니라 폴링이라 tick()에서 매 프레임 확인.
+  // 색 버튼(옆 파란 버튼)은 "누르고 있기"에서 빼고, 누른 순간 손톱색만 바꿈 (2026-12-16).
+  // 번호는 인코더에 꽂은 자리마다 달라서 직접 배움: dev ui를 켜고 B 키 → 파란 버튼을 누르면 그 번호로 저장(localStorage)
+  let COLOR_BUTTON = parseInt(localStorage.getItem('nails-color-btn') ?? '-1', 10);
+  let learnColorBtn = false;
+  let padPressedPrev = new Set();
+  let padPressedNow = [];
+  document.addEventListener('keydown', (e) => { if(devUiOn && e.code === 'KeyB') learnColorBtn = true; });
   function gamepadHeld(){
     if(!navigator.getGamepads) return false;
+    const now = [];
     for(const pad of navigator.getGamepads()){
-      if(pad && pad.buttons.some(b => b.pressed)) return true;
+      if(pad) pad.buttons.forEach((b, i) => { if(b.pressed) now.push(i); });
     }
-    return false;
+    padPressedNow = now;
+    for(const i of now){
+      if(padPressedPrev.has(i)) continue;   // 누른 순간만
+      if(learnColorBtn){ COLOR_BUTTON = i; localStorage.setItem('nails-color-btn', i); learnColorBtn = false; }
+      else if(i === COLOR_BUTTON) changeNailColor();
+    }
+    padPressedPrev = new Set(now);
+    return now.some(i => i !== COLOR_BUTTON);
   }
 
   // 주소 끝에 ?nocam 을 붙이면 카메라 없이 바로 시작(개발용 — M 키로 입 흉내)
   const NO_CAM = new URLSearchParams(location.search).has('nocam');
 
+  const holdGuideEl = document.getElementById('hold-guide');
   function processHold(now){
     // 카메라 켜기 안내가 떠 있는 동안은 시작 안 함
     if(!camOverlay.classList.contains('hidden')) return;
     const held = keysDown.size > 0 || pointerDown || gamepadHeld();
+    // 컨트롤러 속 버튼을 안 누르고 있으면 안내 (대기 화면·쉬는 중) (2026-12-16)
+    holdGuideEl.classList.toggle('show', !held && (phase === 'idle' || phase === 'paused'));
     if(held) releasedAt = null;
     else if(releasedAt === null) releasedAt = now;
     const releasedLong = releasedAt !== null && now - releasedAt > RELEASE_GRACE;
@@ -802,7 +857,7 @@
     stableMouthOpen = camMouthOpen || devMouthKey;
 
     if(devUiOn){
-      mouthDebugEl.textContent = `mouth: ${ratio.toFixed(2)} (th ${MOUTH_OPEN_THRESHOLD}) — ${stableMouthOpen ? 'OPEN (ready)' : 'CLOSED'}${face ? '' : ' — no face'}\n${Math.round(1000 / frameMsEma)} fps · 최악 ${Math.round(worstFrameMs)}ms(2초) · 얼굴인식 ${Math.round(detectCostMs)}ms/${Math.round(Math.min(DETECT_MAX_INTERVAL_MS, Math.max(DETECT_MIN_INTERVAL_MS, detectCostMs * 2)))}ms마다`;
+      mouthDebugEl.textContent = `mouth: ${ratio.toFixed(2)} (th ${MOUTH_OPEN_THRESHOLD}) — ${stableMouthOpen ? 'OPEN (ready)' : 'CLOSED'}${face ? '' : ' — no face'}\n${Math.round(1000 / frameMsEma)} fps · 최악 ${Math.round(worstFrameMs)}ms(2초) · 색 버튼 ${COLOR_BUTTON < 0 ? '없음' : COLOR_BUTTON}${learnColorBtn ? ' (파란 버튼을 누르세요)' : ' (B 키로 다시 배우기)'} · 눌린 패드 [${padPressedNow.join(',')}]\n얼굴인식 ${Math.round(detectCostMs)}ms/${Math.round(Math.min(DETECT_MAX_INTERVAL_MS, Math.max(DETECT_MIN_INTERVAL_MS, detectCostMs * 2)))}ms마다`;
       drawMeshPreview(face);
     }
 
