@@ -696,7 +696,7 @@
   // Gamepad API는 이벤트가 아니라 폴링이라 tick()에서 매 프레임 확인.
   // 색 버튼(옆 파란 버튼)은 "누르고 있기"에서 빼고, 누른 순간 손톱색만 바꿈 (2026-12-16).
   // 번호는 인코더에 꽂은 자리마다 달라서 직접 배움: dev ui를 켜고 B 키 → 파란 버튼을 누르면 그 번호로 저장(localStorage)
-  let COLOR_BUTTON = parseInt(localStorage.getItem('nails-color-btn') ?? '-1', 10);
+  let COLOR_BUTTON = parseInt(localStorage.getItem('nails-color-btn') ?? '1', 10);   // 기본 1번 = 옆 파란 버튼(0번 = 컨트롤러 속 버튼), 2026-12-16 확인
   let learnColorBtn = false;
   let padPressedPrev = new Set();
   let padPressedNow = [];
