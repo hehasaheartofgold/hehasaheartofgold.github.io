@@ -698,6 +698,7 @@
   // 번호는 인코더에 꽂은 자리마다 달라서 직접 배움: dev ui를 켜고 B 키 → 파란 버튼을 누르면 그 번호로 저장(localStorage)
   let COLOR_BUTTON = parseInt(localStorage.getItem('nails-color-btn') ?? '1', 10);   // 기본 1번 = 옆 파란 버튼(0번 = 컨트롤러 속 버튼), 2026-12-16 확인
   let learnColorBtn = false;
+  let colorPressedAt = null;
   let padPressedPrev = new Set();
   let padPressedNow = [];
   document.addEventListener('keydown', (e) => { if(devUiOn && e.code === 'KeyB') learnColorBtn = true; });
@@ -711,7 +712,7 @@
     for(const i of now){
       if(padPressedPrev.has(i)) continue;   // 누른 순간만
       if(learnColorBtn){ COLOR_BUTTON = i; localStorage.setItem('nails-color-btn', i); learnColorBtn = false; }
-      else if(i === COLOR_BUTTON) changeNailColor();
+      else if(i === COLOR_BUTTON) colorPressedAt = performance.now();   // 처리는 processHold에서(컨트롤러 누름 여부 보고)
     }
     padPressedPrev = new Set(now);
     return now.some(i => i !== COLOR_BUTTON);
@@ -721,12 +722,19 @@
   const NO_CAM = new URLSearchParams(location.search).has('nocam');
 
   const holdGuideEl = document.getElementById('hold-guide');
+  const HOLD_GUIDE_MS = 3000;   // 안내가 떠 있는 시간
+  let holdGuideUntil = 0;
   function processHold(now){
     // 카메라 켜기 안내가 떠 있는 동안은 시작 안 함
     if(!camOverlay.classList.contains('hidden')) return;
     const held = keysDown.size > 0 || pointerDown || gamepadHeld();
-    // 컨트롤러 속 버튼을 안 누르고 있으면 안내 (대기 화면·쉬는 중) (2026-12-16)
-    holdGuideEl.classList.toggle('show', !held && (phase === 'idle' || phase === 'paused'));
+    // 안내는 컨트롤러를 안 누른 채 파란 버튼(색 버튼)을 눌렀을 때만 잠깐 (2026-12-16 사용자 정정)
+    if(colorPressedAt !== null){
+      if(held) changeNailColor();                       // 컨트롤러 누르는 중이면 색 바꾸기
+      else holdGuideUntil = now + HOLD_GUIDE_MS;        // 아니면 "손가락을 밀어넣으세요" 안내
+      colorPressedAt = null;
+    }
+    holdGuideEl.classList.toggle('show', !held && now < holdGuideUntil);
     if(held) releasedAt = null;
     else if(releasedAt === null) releasedAt = now;
     const releasedLong = releasedAt !== null && now - releasedAt > RELEASE_GRACE;
