@@ -13,7 +13,7 @@
 
   let bobPhase = 0;
   let bobAmp = 10;
-  // [2026-12-17] 자르는 자리 = 입아귀(위·아래 입술이 만나는 양쪽 끝)를 잇는 가상선(트랙 y px). 선은 입에 고정이고
+  // [2026-12-17] 자르는 자리 = 다문 입의 윗입술 가운데(처음엔 입아귀 선이었다가 같은 날 바꿈, 트랙 y px). 선은 입에 고정이고
   // 예전 커트라인 대신 손가락이 위아래로 움직임: 손가락 y = biteLineY - cutY + bob → 판정(localY = cutY - bob)은 예전과 같음.
   // drawMouthLive가 실제 입아귀로 갱신. 얼굴을 아직 못 잡았으면 입 칸 가운데(.mouth-layer top과 같은 값).
   let biteLineY = 48;
@@ -851,8 +851,11 @@
     };
     // 입아귀 두 점(바깥 61/291·안쪽 78/308 평균)을 잇는 선의 높이 → 트랙 y px
     const cssScale = mouthBack.getBoundingClientRect().height / H || 0.6;
-    const cornerY = (pt(61)[1] + pt(291)[1] + pt(78)[1] + pt(308)[1]) / 4;
-    biteLineY = biteLineY * 0.6 + (MOUTH_TOP_PX + (cornerY - H / 2) * cssScale) * 0.4;   // 인식 떨림에 손가락이 덜덜거리지 않게 살짝 부드럽게
+    // [2026-12-17 변경] 자르는 선 = 입을 다물었을 때 윗입술 가운데 안쪽(13번) 높이. 입아귀 선으로 하면 다문 입의 맞닿는 자리보다
+    // 손톱이 살짝 길게 남아 보여서(사용자). 입을 벌리고 있는 동안은 마지막으로 다물었을 때 값을 그대로 둠(손가락이 입 따라 출렁이지 않게).
+    if(getMouthOpenRatio(face) < MOUTH_OPEN_THRESHOLD){
+      biteLineY = biteLineY * 0.6 + (MOUTH_TOP_PX + (pt(13)[1] - H / 2) * cssScale) * 0.4;   // 인식 떨림에 덜덜거리지 않게 살짝 부드럽게
+    }
     for(const ctx of [mbCtx, mfCtx]){ ctx.clearRect(0, 0, W, H); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
     // 뒤: 입 안(검정) + 아랫입술
     mbCtx.beginPath(); trace(mbCtx, INNER_UPPER, true); trace(mbCtx, [...INNER_LOWER].reverse(), false); mbCtx.closePath();
