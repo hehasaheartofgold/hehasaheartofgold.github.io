@@ -817,7 +817,8 @@
   const INNER_LOWER = [78,95,88,178,87,14,317,402,318,324,308];
   const INNER_UPPER = [78,191,80,81,82,13,312,311,310,415,308];
   const MOUTH_TOP_PX = parseFloat(getComputedStyle(mouthBack).top) || 48;   // 입 칸 가운데의 트랙 y (style.css .mouth-layer top)
-  const MOUTH_W_FRAC = 0.5;   // 입 폭 = 캔버스 폭의 절반 — 크게 벌려도 위아래가 안 잘리게 정사각 칸
+  const MOUTH_W_FRAC = 0.5;
+  const LIP_INK = '#1a2120', LIP_FILL = '#fff', MOUTH_INSIDE = '#000';   // 선 색만 손가락 그림(nail.svg)에 맞춤, 면은 예전 그대로   // 입 폭 = 캔버스 폭의 절반 — 크게 벌려도 위아래가 안 잘리게 정사각 칸
   let mouthDrawnSeq = -1;
   function drawMouthLive(face){
     const kp = face && face.keypoints;
@@ -830,19 +831,32 @@
     const w = Math.hypot(kp[291].x - kp[61].x, kp[291].y - kp[61].y) || 1;
     const sc = (W * MOUTH_W_FRAC) / w;
     const pt = (i) => [W / 2 - (kp[i].x - cx) * sc, H / 2 + (kp[i].y - cy) * sc];   // 거울처럼 좌우 뒤집음
-    const trace = (ctx, idx, move) => idx.forEach((i, k) => { const [x, y] = pt(i); (k === 0 && move) ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+    // [2026-12-17] 선만 손가락 그림체에 맞춤 — 가늘고 굵기가 살짝 고르지 않은 진한 선, 부드러운 곡선
+    const pts = (idx) => idx.map(pt);
+    const curve = (ctx, P, move) => {   // 점들을 지나는 부드러운 곡선(중간점 2차 곡선)
+      if(move) ctx.moveTo(P[0][0], P[0][1]); else ctx.lineTo(P[0][0], P[0][1]);
+      for(let k = 1; k < P.length - 1; k++){
+        ctx.quadraticCurveTo(P[k][0], P[k][1], (P[k][0] + P[k + 1][0]) / 2, (P[k][1] + P[k + 1][1]) / 2);
+      }
+      ctx.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
+    };
+    const trace = (ctx, idx, move) => curve(ctx, pts(idx), move);
+    const inkLine = (ctx) => {   // 손그림 선: 굵은 선 + 살짝 비낀 가는 선 → 굵기가 고르지 않은 느낌
+      ctx.strokeStyle = LIP_INK; ctx.lineWidth = 3.6; ctx.stroke();
+      ctx.save(); ctx.translate(0.9, 0.6); ctx.lineWidth = 1.8; ctx.stroke(); ctx.restore();
+    };
     const lip = (ctx, outer, inner) => {   // 바깥 반쪽 → 안쪽 반쪽(거꾸로)으로 닫은 입술 한 장
       ctx.beginPath(); trace(ctx, outer, true); trace(ctx, [...inner].reverse(), false); ctx.closePath();
-      ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = LIP_FILL; ctx.fill(); inkLine(ctx);
     };
     // 입아귀 두 점(바깥 61/291·안쪽 78/308 평균)을 잇는 선의 높이 → 트랙 y px
     const cssScale = mouthBack.getBoundingClientRect().height / H || 0.6;
     const cornerY = (pt(61)[1] + pt(291)[1] + pt(78)[1] + pt(308)[1]) / 4;
     biteLineY = biteLineY * 0.6 + (MOUTH_TOP_PX + (cornerY - H / 2) * cssScale) * 0.4;   // 인식 떨림에 손가락이 덜덜거리지 않게 살짝 부드럽게
-    for(const ctx of [mbCtx, mfCtx]){ ctx.clearRect(0, 0, W, H); ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#000'; }
+    for(const ctx of [mbCtx, mfCtx]){ ctx.clearRect(0, 0, W, H); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
     // 뒤: 입 안(검정) + 아랫입술
     mbCtx.beginPath(); trace(mbCtx, INNER_UPPER, true); trace(mbCtx, [...INNER_LOWER].reverse(), false); mbCtx.closePath();
-    mbCtx.fillStyle = '#000'; mbCtx.fill();
+    mbCtx.fillStyle = MOUTH_INSIDE; mbCtx.fill();
     lip(mbCtx, OUTER_LOWER, INNER_LOWER);
     // 앞: 윗입술 위쪽은 바탕색으로 덮어서 윗입술을 뚫고 나온 손톱이 안 보이게(입아귀 사이 폭만) + 윗입술
     const [lx] = pt(OUTER_UPPER[0]), [rx] = pt(OUTER_UPPER[OUTER_UPPER.length - 1]);
