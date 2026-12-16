@@ -316,4 +316,13 @@ body.flash{
 }
 .mouth-back{ z-index:0; }
 .mouth-front{ z-index:4; }
-.mouth-layer.no-face{ opacity:0.25; }   /* 얼굴이 안 잡히면 마지막 모양을 흐리게 */
+/* 얼굴이 안 잡혀도 마지막 모양 그대로(흐리게 하면 윗입술 덮개가 비쳐 손톱이 보여서 12-17 뺌) */
+.mouth-cover{
+  position:absolute;
+  left:50%;bottom:calc(100% - 48px + 156px - 2px);   /* 입 칸(.mouth-layer, top 48 · 높이 312) 맨 위부터 위로, 2px 겹침 */
+  width:156px;height:200vh;
+  transform:translateX(-50%);
+  background:var(--bg);
+  pointer-events:none;
+  z-index:4;
+}

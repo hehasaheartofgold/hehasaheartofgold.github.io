@@ -809,6 +809,7 @@
   // 손톱이 입 안으로: 뒤 캔버스(입 안 검정 + 아랫입술)는 손가락 아래, 앞 캔버스(윗입술)는 손가락 위 → 손톱 끝이 윗입술 뒤로 숨음
   const mouthBack = document.getElementById('mouth-back');
   const mouthFront = document.getElementById('mouth-front');
+  const mouthCover = document.getElementById('mouth-cover');
   const mbCtx = mouthBack.getContext('2d'), mfCtx = mouthFront.getContext('2d');
   // MediaPipe FaceMesh 입술 윤곽 인덱스 — 입아귀(61/78 왼쪽, 291/308 오른쪽)에서 나눈 위·아래 반쪽
   const OUTER_LOWER = [61,146,91,181,84,17,314,405,321,375,291];
@@ -819,8 +820,6 @@
   const MOUTH_W_FRAC = 0.5;   // 입 폭 = 캔버스 폭의 절반 — 크게 벌려도 위아래가 안 잘리게 정사각 칸
   let mouthDrawnSeq = -1;
   function drawMouthLive(face){
-    mouthBack.classList.toggle('no-face', !face);
-    mouthFront.classList.toggle('no-face', !face);
     const kp = face && face.keypoints;
     if(!kp || !kp[61] || !kp[291] || faceSeq === mouthDrawnSeq) return;   // 얼굴 없으면 마지막 모양 유지(흐리게)
     mouthDrawnSeq = faceSeq;
@@ -850,6 +849,9 @@
     mfCtx.beginPath(); mfCtx.moveTo(lx, 0); mfCtx.lineTo(rx, 0); trace(mfCtx, [...OUTER_UPPER].reverse(), false); mfCtx.closePath();
     mfCtx.fillStyle = getComputedStyle(document.body).backgroundColor || '#fff'; mfCtx.fill();
     lip(mfCtx, OUTER_UPPER, INNER_UPPER);
+    // 캔버스 위쪽 덮개도 입아귀 사이 폭·위치에 맞춤
+    mouthCover.style.width = ((rx - lx) * cssScale) + 'px';
+    mouthCover.style.marginLeft = (((lx + rx) / 2 - W / 2) * cssScale) + 'px';
   }
 
   let readyForSwap = false; // 컷 끝나고 다음 라운드로 넘어갈 준비(입 다시 벌리길) 대기 중인지
