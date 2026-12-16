@@ -13,6 +13,10 @@
 
   let bobPhase = 0;
   let bobAmp = 10;
+  // [2026-12-17] 자르는 자리 = 입아귀(위·아래 입술이 만나는 양쪽 끝)를 잇는 가상선(트랙 y px). 선은 입에 고정이고
+  // 예전 커트라인 대신 손가락이 위아래로 움직임: 손가락 y = biteLineY - cutY + bob → 판정(localY = cutY - bob)은 예전과 같음.
+  // drawMouthLive가 실제 입아귀로 갱신. 얼굴을 아직 못 잡았으면 입 칸 가운데(.mouth-layer top과 같은 값).
+  let biteLineY = 48;
   let bobFreq = 0.6;
 
   let score = 0;
@@ -400,7 +404,7 @@
     fingerEls[inSide].classList.add('slide-in');
     // 휙 소리는 버튼으로 손가락이 올라올 때만(resetGame·resumeGame) — 입으로 넘기는 다음 손가락은 소리 없음 (2026-11-23)
     setPos(outSide, POS_BELOW_Y, 0);
-    setPos(inSide, POS_CENTER_Y, 0);
+    setPos(inSide, POS_CENTER_Y, biteLineY);
 
     later(()=>{
       fingerEls[outSide].classList.remove('slide-out');
@@ -476,7 +480,7 @@
     void fingerEls[side].offsetWidth;
     fingerEls[side].classList.add('slide-in');
     playSfx('slide');
-    setPos(side, POS_CENTER_Y, 0);
+    setPos(side, POS_CENTER_Y, biteLineY);
     later(()=>{
       fingerEls[side].classList.remove('slide-in');
       newRound();
@@ -554,7 +558,7 @@
     void fingerEls.A.offsetWidth;
     fingerEls.A.classList.add('slide-in');
     playSfx('slide');
-    setPos('A', POS_CENTER_Y, 0);
+    setPos('A', POS_CENTER_Y, biteLineY);
     later(()=>{
       fingerEls.A.classList.remove('slide-in');
       newRound();
@@ -660,11 +664,11 @@
       cutY += cutDir * cutSpeed * dt;
       if(cutY >= CUT_BOTTOM){ cutY = CUT_BOTTOM; cutDir = -1; }
       if(cutY <= CUT_TOP){ cutY = CUT_TOP; cutDir = 1; }
-      setCutlineY(cutY);
+      setCutlineY(biteLineY);   // 선 자체는 안 보임(opacity 0)
 
       bobPhase += bobFreq * dt * Math.PI * 2;
       const bob = currentBob();
-      setPos(activeSide, POS_CENTER_Y, bob);
+      setPos(activeSide, POS_CENTER_Y, biteLineY - cutY + bob);   // 손가락이 입 안으로 들어갔다 나옴
     }
 
     requestAnimationFrame(tick);
@@ -811,6 +815,7 @@
   const OUTER_UPPER = [61,185,40,39,37,0,267,269,270,409,291];
   const INNER_LOWER = [78,95,88,178,87,14,317,402,318,324,308];
   const INNER_UPPER = [78,191,80,81,82,13,312,311,310,415,308];
+  const MOUTH_TOP_PX = parseFloat(getComputedStyle(mouthBack).top) || 48;   // 입 칸 가운데의 트랙 y (style.css .mouth-layer top)
   const MOUTH_W_FRAC = 0.5;   // 입 폭 = 캔버스 폭의 절반 — 크게 벌려도 위아래가 안 잘리게 정사각 칸
   let mouthDrawnSeq = -1;
   function drawMouthLive(face){
@@ -831,6 +836,10 @@
       ctx.beginPath(); trace(ctx, outer, true); trace(ctx, [...inner].reverse(), false); ctx.closePath();
       ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
     };
+    // 입아귀 두 점(바깥 61/291·안쪽 78/308 평균)을 잇는 선의 높이 → 트랙 y px
+    const cssScale = mouthBack.getBoundingClientRect().height / H || 0.6;
+    const cornerY = (pt(61)[1] + pt(291)[1] + pt(78)[1] + pt(308)[1]) / 4;
+    biteLineY = biteLineY * 0.6 + (MOUTH_TOP_PX + (cornerY - H / 2) * cssScale) * 0.4;   // 인식 떨림에 손가락이 덜덜거리지 않게 살짝 부드럽게
     for(const ctx of [mbCtx, mfCtx]){ ctx.clearRect(0, 0, W, H); ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#000'; }
     // 뒤: 입 안(검정) + 아랫입술
     mbCtx.beginPath(); trace(mbCtx, INNER_UPPER, true); trace(mbCtx, [...INNER_LOWER].reverse(), false); mbCtx.closePath();
