@@ -801,31 +801,43 @@
   let stableMouthOpen = false;
   let mouthCandidate = false;
   let mouthStreak = 0;
-  // [2026-12-17] 입으로 하는 게임인 걸 알게 — 손톱 위에 ml5가 잡은 입술 윤곽을 항상 실시간으로 (카메라 영상은 안 띄움)
-  const mouthLiveEl = document.getElementById('mouth-live');
-  const mouthLiveCanvas = document.getElementById('mouth-live-canvas');
-  const mlCtx = mouthLiveCanvas.getContext('2d');
-  // MediaPipe FaceMesh 입술 바깥·안쪽 윤곽 인덱스(둘레 순서)
-  const LIPS_OUTER = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185];
-  const LIPS_INNER = [78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
-  let mouthLiveSeq = -1;
+  // [2026-12-17] 입으로 하는 게임인 걸 알게 — ml5가 잡은 입술 윤곽을 항상 실시간으로(카메라 영상은 안 띄움).
+  // 손톱이 입 안으로: 뒤 캔버스(입 안 검정 + 아랫입술)는 손가락 아래, 앞 캔버스(윗입술)는 손가락 위 → 손톱 끝이 윗입술 뒤로 숨음
+  const mouthBack = document.getElementById('mouth-back');
+  const mouthFront = document.getElementById('mouth-front');
+  const mbCtx = mouthBack.getContext('2d'), mfCtx = mouthFront.getContext('2d');
+  // MediaPipe FaceMesh 입술 윤곽 인덱스 — 입아귀(61/78 왼쪽, 291/308 오른쪽)에서 나눈 위·아래 반쪽
+  const OUTER_LOWER = [61,146,91,181,84,17,314,405,321,375,291];
+  const OUTER_UPPER = [61,185,40,39,37,0,267,269,270,409,291];
+  const INNER_LOWER = [78,95,88,178,87,14,317,402,318,324,308];
+  const INNER_UPPER = [78,191,80,81,82,13,312,311,310,415,308];
+  const MOUTH_W_FRAC = 0.5;   // 입 폭 = 캔버스 폭의 절반 — 크게 벌려도 위아래가 안 잘리게 정사각 칸
+  let mouthDrawnSeq = -1;
   function drawMouthLive(face){
-    mouthLiveEl.classList.toggle('no-face', !face);
+    mouthBack.classList.toggle('no-face', !face);
+    mouthFront.classList.toggle('no-face', !face);
     const kp = face && face.keypoints;
-    if(!kp || !kp[61] || !kp[291] || faceSeq === mouthLiveSeq) return;   // 얼굴 없으면 마지막 모양 유지(흐리게)
-    mouthLiveSeq = faceSeq;
-    const W = mouthLiveCanvas.width, H = mouthLiveCanvas.height;
-    mlCtx.clearRect(0, 0, W, H);
-    let cx = 0, cy = 0;
-    for(const i of LIPS_OUTER){ cx += kp[i].x; cy += kp[i].y; }
-    cx /= LIPS_OUTER.length; cy /= LIPS_OUTER.length;
+    if(!kp || !kp[61] || !kp[291] || faceSeq === mouthDrawnSeq) return;   // 얼굴 없으면 마지막 모양 유지(흐리게)
+    mouthDrawnSeq = faceSeq;
+    const W = mouthBack.width, H = mouthBack.height;
+    let cx = 0, cy = 0, n = 0;
+    for(const i of [...OUTER_LOWER, ...OUTER_UPPER]){ cx += kp[i].x; cy += kp[i].y; n++; }
+    cx /= n; cy /= n;
     const w = Math.hypot(kp[291].x - kp[61].x, kp[291].y - kp[61].y) || 1;
-    const sc = (W * 0.6) / w;
+    const sc = (W * MOUTH_W_FRAC) / w;
     const pt = (i) => [W / 2 - (kp[i].x - cx) * sc, H / 2 + (kp[i].y - cy) * sc];   // 거울처럼 좌우 뒤집음
-    const path = (idx) => { mlCtx.beginPath(); idx.forEach((i, n) => { const [x, y] = pt(i); n ? mlCtx.lineTo(x, y) : mlCtx.moveTo(x, y); }); mlCtx.closePath(); };
-    mlCtx.lineJoin = 'round';
-    path(LIPS_INNER); mlCtx.fillStyle = '#000'; mlCtx.fill();
-    path(LIPS_OUTER); mlCtx.lineWidth = 6; mlCtx.strokeStyle = '#000'; mlCtx.stroke();
+    const trace = (ctx, idx, move) => idx.forEach((i, k) => { const [x, y] = pt(i); (k === 0 && move) ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+    const lip = (ctx, outer, inner) => {   // 바깥 반쪽 → 안쪽 반쪽(거꾸로)으로 닫은 입술 한 장
+      ctx.beginPath(); trace(ctx, outer, true); trace(ctx, [...inner].reverse(), false); ctx.closePath();
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    };
+    for(const ctx of [mbCtx, mfCtx]){ ctx.clearRect(0, 0, W, H); ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#000'; }
+    // 뒤: 입 안(검정) + 아랫입술
+    mbCtx.beginPath(); trace(mbCtx, INNER_UPPER, true); trace(mbCtx, [...INNER_LOWER].reverse(), false); mbCtx.closePath();
+    mbCtx.fillStyle = '#000'; mbCtx.fill();
+    lip(mbCtx, OUTER_LOWER, INNER_LOWER);
+    // 앞: 윗입술(흰 바탕으로 손톱 끝을 가림)
+    lip(mfCtx, OUTER_UPPER, INNER_UPPER);
   }
 
   let readyForSwap = false; // 컷 끝나고 다음 라운드로 넘어갈 준비(입 다시 벌리길) 대기 중인지
@@ -927,9 +939,7 @@
   function detectLoop(now){
     if(!detectRunning) return;
     requestAnimationFrame(detectLoop);
-    // [2026-11-14] 플레이 중(버튼 누르는 동안)에만 인식 — 대기 화면에선 쉬어서 전시 내내 기기 발열·배터리 절약.
-    // dev ui를 켜 두면 기준값 조절용으로 대기 중에도 계속 인식.
-    if(phase !== 'playing' && !devUiOn) return;
+    // [2026-11-14] 예전엔 플레이 중에만 인식(발열·배터리 절약) → [2026-12-17] 입술 그림이 늘 움직이게 항상 인식(M4 맥미니 전원 연결).
     const interval = Math.min(DETECT_MAX_INTERVAL_MS, Math.max(DETECT_MIN_INTERVAL_MS, detectCostMs * 2));
     if(detectBusy && now - lastDetectAt > 2000) detectBusy = false; // 인식이 멈춘 채 응답 없으면 다시 시도
     if(detectBusy || now - lastDetectAt < interval || camVideo.readyState < 2) return;
