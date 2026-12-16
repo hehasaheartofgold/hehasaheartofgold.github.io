@@ -302,24 +302,13 @@ body.flash{
 }
 .hold-guide.show{ opacity:1; transition:opacity 0.3s ease 0.3s; }
 
-/* 플레이 중 5초 동안 못 자를 때 — ml5가 잡은 입술 윤곽을 실시간으로 + 안내 (2026-12-17) */
-.mouth-hint{
+/* 손톱 위에 항상 떠 있는 입술 윤곽 — ml5 실시간 (2026-12-17). .track 맨 위 = 손톱 끝 */
+.mouth-live{
   position:absolute;
-  bottom:6%;left:50%;transform:translateX(-50%);   /* 손톱·커트라인은 가리지 않게 손가락 아래쪽, 흰 칸 위에 */
-  display:flex;flex-direction:column;align-items:center;gap:6px;
-  background:#fff;border:1px dashed #000;border-radius:16px;padding:12px 20px;
+  bottom:calc(100% + 28px);left:50%;transform:translateX(-50%);
   pointer-events:none;
   z-index:6;
-  opacity:0;
-  transition:opacity 0.2s ease;
+  transition:opacity 0.3s ease;
 }
-.mouth-hint.show{ opacity:1; transition:opacity 0.4s ease; }
-.mouth-hint canvas{ width:180px;height:100px; }
-.mouth-hint.no-face canvas{ display:none; }
-.mouth-hint-text{
-  font-size:24px;
-  font-weight:100;
-  letter-spacing:1px;
-  color:#000;
-  white-space:nowrap;
-}
+.mouth-live canvas{ display:block;width:180px;height:100px; }
+.mouth-live.no-face{ opacity:0.25; }   /* 얼굴이 안 잡히면 마지막 모양을 흐리게 */
