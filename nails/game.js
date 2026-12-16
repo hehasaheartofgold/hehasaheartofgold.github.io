@@ -836,7 +836,10 @@
     mbCtx.beginPath(); trace(mbCtx, INNER_UPPER, true); trace(mbCtx, [...INNER_LOWER].reverse(), false); mbCtx.closePath();
     mbCtx.fillStyle = '#000'; mbCtx.fill();
     lip(mbCtx, OUTER_LOWER, INNER_LOWER);
-    // 앞: 윗입술(흰 바탕으로 손톱 끝을 가림)
+    // 앞: 윗입술 위쪽은 바탕색으로 덮어서 윗입술을 뚫고 나온 손톱이 안 보이게(입아귀 사이 폭만) + 윗입술
+    const [lx] = pt(OUTER_UPPER[0]), [rx] = pt(OUTER_UPPER[OUTER_UPPER.length - 1]);
+    mfCtx.beginPath(); mfCtx.moveTo(lx, 0); mfCtx.lineTo(rx, 0); trace(mfCtx, [...OUTER_UPPER].reverse(), false); mfCtx.closePath();
+    mfCtx.fillStyle = getComputedStyle(document.body).backgroundColor || '#fff'; mfCtx.fill();
     lip(mfCtx, OUTER_UPPER, INNER_UPPER);
   }
 

@@ -193,6 +193,7 @@ body.flash{
   background:var(--line);
   /* box-shadow:0 0 8px var(--line); */
   z-index:5;
+  opacity:0;   /* 커팅 위치 선은 안 보이게 (2026-12-17 사용자) — 판정용 위치 계산은 그대로 */
 }
 
 .feedback{
@@ -307,8 +308,8 @@ body.flash{
    뒤 캔버스(입 안·아랫입술)는 손가락보다 먼저(아래), 앞 캔버스(윗입술)는 손가락 위·커트라인 아래 */
 .mouth-layer{
   position:absolute;
-  left:50%;top:14px;
-  width:260px;height:260px;   /* 입 폭 = 이 칸의 절반(130px) */
+  left:50%;top:48px;   /* 손톱이 입 안으로 깊이 (12-17: 14 → 48) */
+  width:312px;height:312px;   /* 입 폭 = 이 칸의 절반(156px, 12-17 20% 더) */
   transform:translate(-50%,-50%);
   pointer-events:none;
   transition:opacity 0.3s ease;
