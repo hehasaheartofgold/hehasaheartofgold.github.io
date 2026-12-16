@@ -308,7 +308,7 @@ body.flash{
    뒤 캔버스(입 안·아랫입술)는 손가락보다 먼저(아래), 앞 캔버스(윗입술)는 손가락 위·커트라인 아래 */
 .mouth-layer{
   position:absolute;
-  left:50%;top:48px;   /* 손톱이 입 안으로 깊이 (12-17: 14 → 48) */
+  left:50%;top:92px;   /* 칸 가운데. 윗입술 가운데(자르는 선)는 칸의 36% 지점 = 트랙 48px — 손톱이 입 안으로 들어가는 깊이 */
   width:312px;height:312px;   /* 입 폭 = 이 칸의 절반(156px, 12-17 20% 더) */
   transform:translate(-50%,-50%);
   pointer-events:none;
@@ -319,7 +319,7 @@ body.flash{
 /* 얼굴이 안 잡혀도 마지막 모양 그대로(흐리게 하면 윗입술 덮개가 비쳐 손톱이 보여서 12-17 뺌) */
 .mouth-cover{
   position:absolute;
-  left:50%;bottom:calc(100% - 48px + 156px - 2px);   /* 입 칸(.mouth-layer, top 48 · 높이 312) 맨 위부터 위로, 2px 겹침 */
+  left:50%;bottom:calc(100% - 92px + 156px - 2px);   /* 입 칸(.mouth-layer, top 92 · 높이 312) 맨 위부터 위로, 2px 겹침 */
   width:156px;height:200vh;
   transform:translateX(-50%);
   background:var(--bg);

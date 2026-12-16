@@ -16,7 +16,7 @@
   // [2026-12-17] 자르는 자리 = 다문 입의 윗입술 가운데(처음엔 입아귀 선이었다가 같은 날 바꿈, 트랙 y px). 선은 입에 고정이고
   // 예전 커트라인 대신 손가락이 위아래로 움직임: 손가락 y = biteLineY - cutY + bob → 판정(localY = cutY - bob)은 예전과 같음.
   // drawMouthLive가 실제 입아귀로 갱신. 얼굴을 아직 못 잡았으면 입 칸 가운데(.mouth-layer top과 같은 값).
-  let biteLineY = 48;
+  let biteLineY = 48;   // = .mouth-layer top(92) + (0.36 − 0.5) × 312
   let bobFreq = 0.6;
 
   let score = 0;
@@ -816,8 +816,9 @@
   const OUTER_UPPER = [61,185,40,39,37,0,267,269,270,409,291];
   const INNER_LOWER = [78,95,88,178,87,14,317,402,318,324,308];
   const INNER_UPPER = [78,191,80,81,82,13,312,311,310,415,308];
-  const MOUTH_TOP_PX = parseFloat(getComputedStyle(mouthBack).top) || 48;   // 입 칸 가운데의 트랙 y (style.css .mouth-layer top)
+  const MOUTH_TOP_PX = parseFloat(getComputedStyle(mouthBack).top) || 92;   // 입 칸 가운데의 트랙 y (style.css .mouth-layer top)
   const MOUTH_W_FRAC = 0.5;
+  const MOUTH_ANCHOR = 0.36;   // 윗입술 가운데 안쪽이 캔버스 위에서 36% 지점 — 아래로 크게 벌릴 자리를 남김
   const LIP_INK = '#1a2120', LIP_FILL = '#fff', MOUTH_INSIDE = '#000';   // 선 색만 손가락 그림(nail.svg)에 맞춤, 면은 예전 그대로   // 입 폭 = 캔버스 폭의 절반 — 크게 벌려도 위아래가 안 잘리게 정사각 칸
   let mouthDrawnSeq = -1;
   function drawMouthLive(face){
@@ -825,12 +826,13 @@
     if(!kp || !kp[61] || !kp[291] || faceSeq === mouthDrawnSeq) return;   // 얼굴 없으면 마지막 모양 유지(흐리게)
     mouthDrawnSeq = faceSeq;
     const W = mouthBack.width, H = mouthBack.height;
-    let cx = 0, cy = 0, n = 0;
-    for(const i of [...OUTER_LOWER, ...OUTER_UPPER]){ cx += kp[i].x; cy += kp[i].y; n++; }
-    cx /= n; cy /= n;
+    // [2026-12-17] 그림 기준점 = 윗입술 가운데 안쪽(13번)을 늘 같은 자리(가로 가운데, 세로 MOUTH_ANCHOR)에.
+    // 예전엔 입술 전체 중심에 맞춰서 입을 벌리면 중심이 내려가며 윗입술이 화면에서 위로 떠 → 자르는 선이 어긋나 손톱이 길게 남았음.
+    // 이제 윗입술은 제자리, 입을 벌리면 아랫입술만 내려감(턱처럼). 가로는 입아귀 가운데.
+    const cx = (kp[61].x + kp[291].x) / 2, cy = kp[13].y;
     const w = Math.hypot(kp[291].x - kp[61].x, kp[291].y - kp[61].y) || 1;
     const sc = (W * MOUTH_W_FRAC) / w;
-    const pt = (i) => [W / 2 - (kp[i].x - cx) * sc, H / 2 + (kp[i].y - cy) * sc];   // 거울처럼 좌우 뒤집음
+    const pt = (i) => [W / 2 - (kp[i].x - cx) * sc, H * MOUTH_ANCHOR + (kp[i].y - cy) * sc];   // 거울처럼 좌우 뒤집음
     // [2026-12-17] 선만 손가락 그림체에 맞춤 — 가늘고 굵기가 살짝 고르지 않은 진한 선, 부드러운 곡선
     const pts = (idx) => idx.map(pt);
     const curve = (ctx, P, move) => {   // 점들을 지나는 부드러운 곡선(중간점 2차 곡선)
@@ -851,11 +853,8 @@
     };
     // 입아귀 두 점(바깥 61/291·안쪽 78/308 평균)을 잇는 선의 높이 → 트랙 y px
     const cssScale = mouthBack.getBoundingClientRect().height / H || 0.6;
-    // [2026-12-17 변경] 자르는 선 = 입을 다물었을 때 윗입술 가운데 안쪽(13번) 높이. 입아귀 선으로 하면 다문 입의 맞닿는 자리보다
-    // 손톱이 살짝 길게 남아 보여서(사용자). 입을 벌리고 있는 동안은 마지막으로 다물었을 때 값을 그대로 둠(손가락이 입 따라 출렁이지 않게).
-    if(getMouthOpenRatio(face) < MOUTH_OPEN_THRESHOLD){
-      biteLineY = biteLineY * 0.6 + (MOUTH_TOP_PX + (pt(13)[1] - H / 2) * cssScale) * 0.4;   // 인식 떨림에 덜덜거리지 않게 살짝 부드럽게
-    }
+    // 자르는 선 = 윗입술 가운데 안쪽(13번) = 그림 기준점이라 늘 같은 높이 → 손가락도 입 따라 출렁이지 않음
+    biteLineY = MOUTH_TOP_PX + (H * MOUTH_ANCHOR - H / 2) * cssScale;
     for(const ctx of [mbCtx, mfCtx]){ ctx.clearRect(0, 0, W, H); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
     // 뒤: 입 안(검정) + 아랫입술
     mbCtx.beginPath(); trace(mbCtx, INNER_UPPER, true); trace(mbCtx, [...INNER_LOWER].reverse(), false); mbCtx.closePath();
