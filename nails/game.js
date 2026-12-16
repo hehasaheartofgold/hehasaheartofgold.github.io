@@ -519,6 +519,7 @@
   // 버튼을 누른 순간 — 새 판, 손가락이 화면 아래에서 위로 프레임 인
   function resetGame(){
     phase = 'playing';
+    lastCutAt = performance.now();
     serial++;
     round = 1;
     cutSpeed = 80;
@@ -564,6 +565,7 @@
   function onCut(){
     if(phase !== 'playing' || locked) return;
     locked = true;
+    lastCutAt = performance.now();
 
     const bob = currentBob();
     const localY = cutY - bob;
@@ -801,6 +803,46 @@
   let stableMouthOpen = false;
   let mouthCandidate = false;
   let mouthStreak = 0;
+  // [2026-12-17] 입으로 하는 줄 모르는 관람객용 — 플레이 중 MOUTH_HINT_MS 동안 못 자르면 입술 윤곽 + 안내
+  const MOUTH_HINT_MS = 5000;
+  let lastCutAt = 0;           // 마지막 컷(또는 판 시작·다시 시작) 시각
+  let lastPhase = '';
+  const mouthHintEl = document.getElementById('mouth-hint');
+  const mouthHintText = document.getElementById('mouth-hint-text');
+  const mouthHintCanvas = document.getElementById('mouth-hint-canvas');
+  const mhCtx = mouthHintCanvas.getContext('2d');
+  // MediaPipe FaceMesh 입술 바깥·안쪽 윤곽 인덱스(둘레 순서)
+  const LIPS_OUTER = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185];
+  const LIPS_INNER = [78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
+  function drawMouthHint(face){
+    const W = mouthHintCanvas.width, H = mouthHintCanvas.height;
+    mhCtx.clearRect(0, 0, W, H);
+    const kp = face && face.keypoints;
+    if(!kp || !kp[61] || !kp[291]) return;
+    let cx = 0, cy = 0;
+    for(const i of LIPS_OUTER){ cx += kp[i].x; cy += kp[i].y; }
+    cx /= LIPS_OUTER.length; cy /= LIPS_OUTER.length;
+    const w = Math.hypot(kp[291].x - kp[61].x, kp[291].y - kp[61].y) || 1;
+    const sc = (W * 0.6) / w;
+    // 거울처럼 좌우 뒤집음(관람객이 보는 방향)
+    const pt = (i) => [W / 2 - (kp[i].x - cx) * sc, H / 2 + (kp[i].y - cy) * sc];
+    const path = (idx) => { mhCtx.beginPath(); idx.forEach((i, n) => { const [x, y] = pt(i); n ? mhCtx.lineTo(x, y) : mhCtx.moveTo(x, y); }); mhCtx.closePath(); };
+    mhCtx.lineJoin = 'round';
+    path(LIPS_INNER); mhCtx.fillStyle = '#000'; mhCtx.fill();
+    path(LIPS_OUTER); mhCtx.lineWidth = 6; mhCtx.strokeStyle = '#000'; mhCtx.stroke();
+  }
+  function updateMouthHint(face){
+    const now = performance.now();
+    if(phase !== lastPhase){ if(phase === 'playing') lastCutAt = now; lastPhase = phase; }   // 쉬다가 다시 누를 때도 5초부터
+    const on = phase === 'playing' && !gameOver && now - lastCutAt > MOUTH_HINT_MS;
+    mouthHintEl.classList.toggle('show', on);
+    if(!on) return;
+    const noFace = faceMesh && !face;
+    mouthHintText.textContent = noFace ? '얼굴을 카메라에 맞춰 주세요' : '입을 크게 벌렸다 다무세요';
+    mouthHintEl.classList.toggle('no-face', !face);
+    drawMouthHint(face);
+  }
+
   let readyForSwap = false; // 컷 끝나고 다음 라운드로 넘어갈 준비(입 다시 벌리길) 대기 중인지
   let devUiOn = false;
 
@@ -881,6 +923,7 @@
       startSwap();
     }
     setGuide(readyForSwap && !stableMouthOpen && phase === 'playing');
+    updateMouthHint(face);
   }
 
   function updateDevUiVisibility(){

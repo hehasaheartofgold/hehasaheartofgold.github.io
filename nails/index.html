@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>박우성의 손톱 뜯기</title>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script src="matter.min.js"></script>
 <script src="https://unpkg.com/ml5@1/dist/ml5.min.js"></script>
 </head>
@@ -44,6 +44,8 @@
 
   <div class="guide" id="guide">OPEN YOUR MOUTH TO READY</div>
   <div class="hold-guide" id="hold-guide">오른쪽 구멍의 손가락을 끝까지 밀어넣으세요.</div>
+  <!-- 플레이 중 5초 동안 못 자르면: ml5가 잡은 입술 윤곽(실시간) + 안내 (2026-12-17) -->
+  <div class="mouth-hint" id="mouth-hint"><canvas id="mouth-hint-canvas" width="360" height="200"></canvas><div class="mouth-hint-text" id="mouth-hint-text">입을 크게 벌렸다 다무세요</div></div>
 
   <div class="gameover" id="gameover">
     <div class="title">GAME OVER</div>
@@ -52,7 +54,7 @@
   </div>
 </div>
 
-<script src="game.js?v=22"></script>
+<script src="game.js?v=23"></script>
 
 </body>
 </html>
