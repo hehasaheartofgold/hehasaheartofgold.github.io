@@ -28,6 +28,12 @@
   // ===== 버튼 누르고 있기 (2026-11-12) =====
   // 버튼을 손가락으로 누르고 있는 동안만 게임 — 누르면 손가락이 아래에서 올라오며 시작, 떼면 곧바로 종료.
   // 손톱은 입으로만 뜯음(입 벌렸다 다물기 = 컷). 버튼 = 아무 키보드 키 / 마우스·터치 / 게임패드 버튼.
+  // ===== 모드 (2026-12-28) — 전시용 / 웹. dev ui 안의 "모드" 버튼으로 바꿈(저장됨) =====
+  // 전시용: 버튼(컨트롤러)을 누르고 있어야 손가락이 올라옴. 옆 파란 버튼 = 손톱색.
+  // 웹: 누르기 없이 손가락이 계속 오르내림. 클릭(터치) / 스페이스바 / 게임패드 아무 버튼 = 손톱색. GAME OVER 뒤엔 잠깐 보여 주고 다시 시작.
+  // 처음 값: 전시 앱(M4, app://)은 전시용, 웹사이트는 웹.
+  let exhibitMode = (localStorage.getItem('nails-mode') || (location.protocol === 'app:' ? 'exhibit' : 'web')) === 'exhibit';
+  let webPressed = false;   // 웹 모드: 이번 프레임에 클릭·스페이스·패드를 눌렀나
   let phase = 'idle';        // idle(빈 화면) | playing | paused(버튼을 떼서 손가락만 빠짐 — 점수·목숨 유지) | ended(GAME OVER 보여주는 중)
   let serial = 0;            // 판이 바뀌면 늘어남 — 이전 판에 예약된 setTimeout을 무시하려고
   const RELEASE_GRACE = 120; // ms — 버튼 접점 떨림으로 잠깐 떼졌다 붙는 건 종료로 안 침
@@ -685,7 +691,7 @@
   const isDevKey = (e) => e.code === 'KeyM' || /^F\d+$/.test(e.key) || e.metaKey || e.ctrlKey || (devUiOn && e.code === 'KeyB');   // B = dev ui에서 색 버튼 배우기
   document.addEventListener('keydown', (e)=>{
     if(isDevKey(e)) return;
-    if(e.code === 'Space') e.preventDefault();
+    if(e.code === 'Space'){ e.preventDefault(); if(!e.repeat) webPressed = true; }
     keysDown.add(e.code);
   });
   document.addEventListener('keyup', (e)=>{ keysDown.delete(e.code); });
@@ -693,6 +699,7 @@
   document.addEventListener('pointerdown', (e)=>{
     if(e.target.closest('button')) return; // 카메라 켜기·dev ui 버튼 누르는 건 게임 버튼이 아님
     pointerDown = true;
+    webPressed = true;
   });
   document.addEventListener('pointerup', ()=>{ pointerDown = false; });
   document.addEventListener('pointercancel', ()=>{ pointerDown = false; });
@@ -715,6 +722,7 @@
     padPressedNow = now;
     for(const i of now){
       if(padPressedPrev.has(i)) continue;   // 누른 순간만
+      webPressed = true;
       if(learnColorBtn){ COLOR_BUTTON = i; localStorage.setItem('nails-color-btn', i); learnColorBtn = false; }
       else if(i === COLOR_BUTTON) colorPressedAt = performance.now();   // 처리는 processHold에서(컨트롤러 누름 여부 보고)
     }
@@ -731,6 +739,7 @@
   function processHold(now){
     // 카메라 켜기 안내가 떠 있는 동안은 시작 안 함
     if(!camOverlay.classList.contains('hidden')) return;
+    if(!exhibitMode){ processWeb(now); return; }
     const held = keysDown.size > 0 || pointerDown || gamepadHeld();
     // 안내는 컨트롤러를 안 누른 채 파란 버튼(색 버튼)을 눌렀을 때만 잠깐 (2026-12-16 사용자 정정)
     if(colorPressedAt !== null){
@@ -759,6 +768,35 @@
       if(held && !mustRelease) resetGame();
     }
   }
+
+  // 웹 모드 — 누르고 있기 없음
+  const RESTART_AFTER_MS = 800;   // GAME OVER 직후 실수 클릭으로 바로 넘어가지 않게
+  function processWeb(now){
+    gamepadHeld();               // 패드 누름 확인(webPressed 표시)
+    colorPressedAt = null;
+    const pressed = webPressed;
+    webPressed = false;
+    holdGuideEl.classList.remove('show');
+    mustRelease = false;
+    if(phase === 'idle') resetGame();
+    else if(phase === 'paused') resumeGame();
+    else if(phase === 'ended'){
+      if((pressed && now - endedAt > RESTART_AFTER_MS) || now - endedAt > ENDED_HOLD) resetGame();
+    } else if(pressed) changeNailColor();
+  }
+
+  // dev ui 안의 모드 버튼
+  const modeBtn = document.getElementById('mode-btn');
+  function renderModeBtn(){ modeBtn.textContent = '모드: ' + (exhibitMode ? '전시용' : '웹'); }
+  modeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    exhibitMode = !exhibitMode;
+    localStorage.setItem('nails-mode', exhibitMode ? 'exhibit' : 'web');
+    renderModeBtn();
+    webPressed = false;
+    if(phase === 'playing' && exhibitMode && !gameOver) pauseGame();   // 전시용으로 바꾸면 손가락이 빠지고 버튼을 기다림
+  });
+  renderModeBtn();
 
   buildLives();
 
@@ -957,6 +995,7 @@
     const show = hardMode && devUiOn;
     camMeshCanvas.classList.toggle('hidden', !show);
     mouthDebugEl.classList.toggle('hidden', !show);
+    modeBtn.classList.toggle('hidden', !show);
   }
 
   devUiBtn.addEventListener('click', (e) => {

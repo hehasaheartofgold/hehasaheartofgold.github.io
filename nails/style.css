@@ -77,6 +77,8 @@ body.flash{
   font-family:monospace;
   opacity:0.8;
 }
+/* dev ui 안의 모드(전시용/웹) 버튼 — dev ui 버튼 왼쪽 (2026-12-28) */
+.mode-btn{ right:110px; }
 
 /* 실제 카메라 영상은 안 보여주고, ml5가 추적한 랜드마크(점)만 그려서 표시하는 캔버스 */
 .cam-preview{
