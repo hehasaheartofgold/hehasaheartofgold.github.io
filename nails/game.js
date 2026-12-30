@@ -857,7 +857,7 @@
   const MOUTH_TOP_PX = parseFloat(getComputedStyle(mouthBack).top) || 48;   // 입 칸 가운데의 트랙 y (style.css .mouth-layer top)
   const MOUTH_W_FRAC = 0.5;
   const MOUTH_ANCHOR = 0.5;   // 입이 맞닿는 자리 = 캔버스 가운데 — 위아래로 똑같이 벌어지니 가운데
-  const LIP_INK = '#1a2120', LIP_FILL = '#ec8a93', MOUTH_INSIDE = '#000';   // 선 색은 손가락 그림(nail.svg)에 맞춤, 면은 입술 분홍(12-28, 빨강 #e8302a → 연하게, 예전 #fff)   // 입 폭 = 캔버스 폭의 절반 — 크게 벌려도 위아래가 안 잘리게 정사각 칸
+  const LIP_INK = '#1a2120', LIP_FILL = '#fff', MOUTH_INSIDE = '#000';   // 선 색은 손가락 그림(nail.svg)에 맞춤, 면은 흰색(12-30 원래대로 — 12-28에 빨강·분홍 해봤다가 되돌림)   // 입 폭 = 캔버스 폭의 절반 — 크게 벌려도 위아래가 안 잘리게 정사각 칸
   let mouthDrawnSeq = -1;
   function drawMouthLive(face){
     const kp = face && face.keypoints;
