@@ -9,12 +9,10 @@
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 body{display:flex;align-items:center;justify-content:center}
 #EstyJsOutput{width:min(100vw,160vh);height:auto;aspect-ratio:16/10;image-rendering:pixelated;display:block;cursor:pointer}
-#hint{position:fixed;left:0;right:0;bottom:8px;text-align:center;color:#888;font:12px/1.4 sans-serif;pointer-events:none}
 </style>
 </head>
 <body>
 <canvas id="EstyJsOutput" width="640" height="400" tabindex="0"></canvas>
-<div id="hint">← → 이동 · Space 공격/확인 · 클릭하면 소리 켜짐</div>
 
 <script src="estyjs/estyjs.js"></script>
 <script src="estyjs/processor.js"></script>
@@ -42,7 +40,6 @@ document.addEventListener("DOMContentLoaded", function () {
 	estyjs.openFloppyFile('A', './woosung-adventure.st');
 	var firstInput = function () {                   // 브라우저는 사용자 입력 뒤에만 소리 허용
 		if (!soundOn) { soundOn = estyjs.soundToggle(); }
-		document.getElementById("hint").style.display = "none";
 		window.focus();
 	};
 	document.addEventListener("pointerdown", firstInput, { once: true });
