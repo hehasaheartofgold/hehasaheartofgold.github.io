@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>박우성의 대모험 — 게임만</title>
+<!-- 포트폴리오(woosungpark.xyz) 임베드용: 제목·설명 없이 Atari 화면만 창 크기에 맞춰 (16:10 유지). 전체 페이지는 index.html -->
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+#EstyJsOutput{width:min(100vw,160vh);height:auto;aspect-ratio:16/10;image-rendering:pixelated;display:block;cursor:pointer}
+#hint{position:fixed;left:0;right:0;bottom:8px;text-align:center;color:#888;font:12px/1.4 sans-serif;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="EstyJsOutput" width="640" height="400" tabindex="0"></canvas>
+<div id="hint">← → 이동 · Space 공격/확인 · 클릭하면 소리 켜짐</div>
+
+<script src="estyjs/estyjs.js"></script>
+<script src="estyjs/processor.js"></script>
+<script src="estyjs/keyboard.js"></script>
+<script src="estyjs/mfp.js"></script>
+<script src="estyjs/fdc.js"></script>
+<script src="estyjs/io.js"></script>
+<script src="estyjs/bug.js"></script>
+<script src="estyjs/display.js"></script>
+<script src="estyjs/memory.js"></script>
+<script src="estyjs/snapshot.js"></script>
+<script src="estyjs/sound.js"></script>
+<script src="estyjs/files.js"></script>
+<script src="estyjs/js-unzip.js"></script>
+<script src="estyjs/rawinflate.js"></script>
+<script>
+"use strict";
+// esty2-gui.js(index.html용)와 같은 설정, 버튼·레이아웃 없이
+var estyjs = null, soundOn = false;
+document.addEventListener("DOMContentLoaded", function () {
+	estyjs = EstyJs("EstyJsOutput");
+	estyjs.setRowSkip(false);
+	estyjs.setMonoMonitor(false);
+	estyjs.setJoystick(false);                       // 방향키를 키보드로 (게임이 키보드 입력을 읽음)
+	estyjs.openFloppyFile('A', './woosung-adventure.st');
+	var firstInput = function () {                   // 브라우저는 사용자 입력 뒤에만 소리 허용
+		if (!soundOn) { soundOn = estyjs.soundToggle(); }
+		document.getElementById("hint").style.display = "none";
+		window.focus();
+	};
+	document.addEventListener("pointerdown", firstInput, { once: true });
+});
+</script>
+</body>
+</html>
