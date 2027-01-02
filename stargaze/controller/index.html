@@ -79,7 +79,8 @@
     if (!a || a.x == null || !r || r.alpha == null) return;
     // 휴대폰 축: x 오른쪽, y 윗변, z 화면 바깥. rotationRate beta = x축, gamma = y축, alpha = z축(°/초)
     // 좌우 반대 = 중력 축 회전(좌우 휘두르기) 부호, 위아래 반대 = x축 회전 부호 → 게임에서 안 바꿔도 되게 여기서 뒤집음
-    let gx = r.beta, gy = r.gamma, gz = r.alpha;
+    // 2027-01-02 실제 폰(사용자)으로 해 보니 좌우·상하가 둘 다 반대 → 기본을 뒤집음. '반대' 버튼은 여기서 한 번 더 뒤집기
+    let gx = -r.beta, gy = -r.gamma, gz = -r.alpha;
     if (opt.fx) { gy = -gy; gz = -gz; }
     if (opt.fy) { gx = -gx; }
     conn.send([btn, clamp(a.x * G), clamp(a.y * G), clamp(a.z * G), clamp(gx * W), clamp(gy * W), clamp(gz * W)].join(","));
