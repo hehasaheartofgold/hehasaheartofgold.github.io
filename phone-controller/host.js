@@ -1,7 +1,7 @@
 /* 휴대폰을 컨트롤러로 — 게임 페이지 쪽 공용 (2027-01-02, 소파·시지프스)
    게임 페이지 <head>에 PeerJS·qrcode-generator 다음으로
      <script src="../phone-controller/host.js" data-game="sofa" data-canvas="#canvas"></script>
-   왼쪽 아래 '휴대폰으로 조종' → QR → 휴대폰이 그 게임 폴더의 controller/?id=코드 를 열면 WebRTC(PeerJS)로 연결.
+   왼쪽 아래 '모바일 컨트롤러' → QR → 휴대폰이 그 게임 폴더의 controller/?id=코드 를 열면 WebRTC(PeerJS)로 연결.
    휴대폰이 보내는 것: "kd:ArrowLeft"(누름) · "ku:ArrowLeft"(뗌) · "tap:Space"(눌렀다 뗌)
    → 게임 캔버스에 키보드 이벤트로 넣음. 게임은 키보드로 한 것과 똑같이 받음(게임 파일은 안 고침).
    별똥별은 센서 값을 그대로 넘겨야 해서 따로(stargaze/controller/host.js). */
@@ -56,14 +56,14 @@
   wrap.className = "ph-ctl";
   wrap.innerHTML = `<div class="box"><button class="x" aria-label="닫기">×</button><div class="qr wait">연결 준비 중…</div>
     <p>휴대폰 카메라로 찍으세요.<br>같은 와이파이가 아니어도 돼요.</p><p>코드 <span class="code"></span></p></div>
-    <button class="tg">📱 휴대폰으로 조종</button>`;
+    <button class="tg">📱 모바일 컨트롤러</button>`;
   const qrEl = wrap.querySelector(".qr"), tg = wrap.querySelector(".tg"), codeEl = wrap.querySelector(".code");
   const add = () => document.body.appendChild(wrap);
   document.body ? add() : addEventListener("DOMContentLoaded", add);
 
   let peer = null, conn = null, code = "";
   const focusGame = () => { const c = document.querySelector(CANVAS); if (c) c.focus(); };
-  const label = () => { tg.textContent = conn && conn.open ? "📱 휴대폰 연결됨" : "📱 휴대폰으로 조종"; };
+  const label = () => { tg.textContent = conn && conn.open ? "📱 모바일 컨트롤러 연결됨" : "📱 모바일 컨트롤러"; };
 
   function makeCode() {
     const abc = "abcdefghjkmnpqrstuvwxyz23456789";

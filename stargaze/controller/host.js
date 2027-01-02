@@ -1,6 +1,6 @@
 /* 별똥별 — 휴대폰을 컨트롤러로 (2027-01-02)
    게임 페이지(stargaze/index.html)에 붙는 쪽. 고도 웹 내보내기 설정(head_include)이 이 파일을 불러옴.
-   왼쪽 아래 '휴대폰으로 조종' 버튼 → QR → 휴대폰이 controller/?id=... 를 열면 WebRTC(PeerJS)로 바로 연결.
+   왼쪽 아래 '모바일 컨트롤러' 버튼 → QR → 휴대폰이 controller/?id=... 를 열면 WebRTC(PeerJS)로 바로 연결.
    휴대폰이 보내는 줄(장갑 센서와 같은 "버튼,ax,ay,az,gx,gy,gz")은 window.__sgPull() 로 고도(sensor.gd)가 가져감.
    처음 연결을 이어 주는 데만 PeerJS 무료 중계(0.peerjs.com)를 쓰고, 그다음엔 기기끼리 바로 주고받음. */
 (function () {
@@ -34,7 +34,7 @@
   wrap.className = "sg-ph";
   wrap.innerHTML = `<div class="box"><button class="x" aria-label="닫기">×</button><div class="qr wait">연결 준비 중…</div>
     <p>휴대폰 카메라로 찍으세요.<br>같은 와이파이가 아니어도 돼요.</p><p class="st">코드 <span class="code"></span></p></div>
-    <button class="tg">📱 휴대폰으로 조종</button>`;
+    <button class="tg">📱 모바일 컨트롤러</button>`;
   const qrEl = wrap.querySelector(".qr"), tg = wrap.querySelector(".tg"),
         codeEl = wrap.querySelector(".code");
   const add = () => document.body.appendChild(wrap);
@@ -42,7 +42,7 @@
 
   let peer = null, conn = null, code = "";
   const focusGame = () => { const c = document.getElementById("canvas"); if (c) c.focus(); };
-  const label = () => { tg.textContent = conn && conn.open ? "📱 휴대폰 연결됨" : "📱 휴대폰으로 조종"; };
+  const label = () => { tg.textContent = conn && conn.open ? "📱 모바일 컨트롤러 연결됨" : "📱 모바일 컨트롤러"; };
 
   function makeCode() {
     const abc = "abcdefghjkmnpqrstuvwxyz23456789";
