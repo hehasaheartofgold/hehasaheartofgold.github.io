@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c1c">
+<title>별똥별 컨트롤러</title>
+<!-- 별똥별 — 휴대폰 컨트롤러 (2027-01-02)
+     게임 화면의 QR 로 열림(?id=코드). 휴대폰 자이로·가속도를 장갑 센서와 같은 줄("버튼,ax,ay,az,gx,gy,gz", MPU-6050 단위)로 바꿔
+     WebRTC(PeerJS)로 게임에 보냄. 게임(sensor.gd)은 장갑과 똑같이 에어마우스로 읽음. -->
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#0a0c1c;color:#fff;font:16px/1.45 -apple-system,"Apple SD Gothic Neo","Pretendard",sans-serif;
+    overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body{display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+  h1{font-size:18px;font-weight:500;margin:0 0 4px}
+  .st{color:rgba(255,255,255,.7);font-size:14px;min-height:1.45em}
+  .st.ok{color:#8fb0ff}
+  .start{margin:auto 0;display:flex;flex-direction:column;gap:14px;text-align:center}
+  .start p{margin:0;color:rgba(255,255,255,.75)}
+  button{font:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:14px 16px}
+  button:active{background:rgba(51,102,255,.5)}
+  .go{font-size:20px;padding:20px;background:#3366ff;border-color:#3366ff}
+  .pad{display:none;flex:1;flex-direction:column;gap:12px;margin-top:14px;min-height:0}
+  .on .pad{display:flex}
+  .on .start{display:none}
+  .hold{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:24px;
+    border:1.5px solid rgba(255,255,255,.25);background:radial-gradient(circle at 50% 40%,rgba(51,102,255,.28),rgba(51,102,255,.06));
+    font-size:20px;touch-action:none}
+  .hold.down{background:radial-gradient(circle at 50% 40%,rgba(51,102,255,.75),rgba(51,102,255,.3));border-color:#8fb0ff}
+  .row{display:flex;gap:10px}
+  .row button{flex:1;font-size:15px;padding:12px 8px}
+  .row button.on{background:rgba(51,102,255,.45);border-color:#8fb0ff}
+  .tip{font-size:13px;color:rgba(255,255,255,.55);margin:0}
+</style>
+</head>
+<body>
+  <h1>별똥별 컨트롤러</h1>
+  <div class="st" id="st">게임 화면의 QR 로 들어오세요</div>
+
+  <div class="start">
+    <p>휴대폰 윗부분으로 화면을 가리키듯 들고,<br>누르고 있는 동안 손이 별을 가리켜요.</p>
+    <button class="go" id="go">시작</button>
+  </div>
+
+  <div class="pad">
+    <div class="hold" id="hold">누르고 있으면<br>손을 뻗어요</div>
+    <button id="center">가운데 맞추기 — 화면 가운데를 가리키고 누르세요</button>
+    <div class="row">
+      <button id="fx">좌우 반대</button>
+      <button id="fy">위아래 반대</button>
+    </div>
+    <p class="tip">점이 반대로 가면 '반대'를 켜세요. 조금씩 밀리면 '가운데 맞추기'.</p>
+  </div>
+
+<script>
+(function () {
+  const id = new URLSearchParams(location.search).get("id");
+  const $ = s => document.querySelector(s);
+  const st = $("#st");
+  const say = (t, ok) => { st.textContent = t; st.classList.toggle("ok", !!ok); };
+  if (!id) { $("#go").disabled = true; return; }
+
+  // 반대 설정은 이 휴대폰에 저장 (기종마다 부호가 다를 수 있어서)
+  const opt = JSON.parse(localStorage.getItem("sgPhone") || '{"fx":false,"fy":false}');
+  const save = () => localStorage.setItem("sgPhone", JSON.stringify(opt));
+  const paint = () => { $("#fx").classList.toggle("on", opt.fx); $("#fy").classList.toggle("on", opt.fy); };
+  paint();
+
+  let peer = null, conn = null, btn = 0, lines = 0;
+  const G = 16384 / 9.80665;   // m/s² → MPU-6050 가속도(±2g)
+  const W = 131;               // °/초 → MPU-6050 자이로(±250°/초)
+  const clamp = v => Math.max(-32768, Math.min(32767, Math.round(v)));
+
+  function onMotion(e) {
+    if (!conn || !conn.open) return;
+    const a = e.accelerationIncludingGravity, r = e.rotationRate;
+    if (!a || a.x == null || !r || r.alpha == null) return;
+    // 휴대폰 축: x 오른쪽, y 윗변, z 화면 바깥. rotationRate beta = x축, gamma = y축, alpha = z축(°/초)
+    // 좌우 반대 = 중력 축 회전(좌우 휘두르기) 부호, 위아래 반대 = x축 회전 부호 → 게임에서 안 바꿔도 되게 여기서 뒤집음
+    let gx = r.beta, gy = r.gamma, gz = r.alpha;
+    if (opt.fx) { gy = -gy; gz = -gz; }
+    if (opt.fy) { gx = -gx; }
+    conn.send([btn, clamp(a.x * G), clamp(a.y * G), clamp(a.z * G), clamp(gx * W), clamp(gy * W), clamp(gz * W)].join(","));
+    lines++;
+  }
+
+  async function begin() {
+    $("#go").disabled = true;
+    say("연결 중…");
+    try {
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        const p = await DeviceMotionEvent.requestPermission();   // 아이폰: 버튼을 눌러야만 물어봄
+        if (p !== "granted") { say("움직임 센서 권한이 필요해요 (설정 > Safari > 동작 및 방향)"); $("#go").disabled = false; return; }
+      }
+    } catch (e) { say("센서 권한을 못 받았어요: " + e.message); $("#go").disabled = false; return; }
+    addEventListener("devicemotion", onMotion);
+    try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (e) {}
+    connect();
+  }
+
+  function connect() {
+    if (peer) peer.destroy();
+    peer = new Peer({ debug: 0 });
+    peer.on("open", () => {
+      conn = peer.connect("wp-stargaze-" + id, { serialization: "raw", reliable: false });
+      conn.on("open", () => { document.body.classList.add("on"); say("연결됨 — 게임 화면을 보세요", true); });
+      conn.on("close", () => { say("연결이 끊겼어요 — 게임 화면의 QR 을 다시 찍으세요"); document.body.classList.remove("on"); $("#go").disabled = false; });
+    });
+    peer.on("error", e => {
+      say(e.type === "peer-unavailable" ? "게임을 못 찾았어요 — 게임 화면의 QR 을 다시 찍으세요" : "연결 오류: " + e.type);
+      $("#go").disabled = false;
+    });
+  }
+
+  // 센서 값이 안 오면 알려 줌
+  setInterval(() => {
+    if (conn && conn.open && lines === 0) say("움직임 센서 값이 안 와요 — 브라우저 설정을 확인하세요");
+    else if (conn && conn.open) say("연결됨 — 게임 화면을 보세요", true);
+    lines = 0;
+  }, 2000);
+
+  $("#go").addEventListener("click", begin);
+  const hold = $("#hold");
+  const press = v => e => { e.preventDefault(); btn = v; hold.classList.toggle("down", !!v); };
+  hold.addEventListener("pointerdown", press(1));
+  hold.addEventListener("pointerup", press(0));
+  hold.addEventListener("pointercancel", press(0));
+  hold.addEventListener("pointerleave", press(0));
+  $("#center").addEventListener("click", () => { if (conn && conn.open) conn.send("cmd:center"); if (navigator.vibrate) navigator.vibrate(30); });
+  $("#fx").addEventListener("click", () => { opt.fx = !opt.fx; save(); paint(); });
+  $("#fy").addEventListener("click", () => { opt.fy = !opt.fy; save(); paint(); });
+})();
+</script>
+</body>
+</html>
