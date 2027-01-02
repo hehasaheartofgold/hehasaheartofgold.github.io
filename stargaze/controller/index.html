@@ -3,49 +3,116 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0a0c1c">
+<meta name="theme-color" content="#d9480f">
 <title>별똥별 컨트롤러</title>
 <!-- 별똥별 — 휴대폰 컨트롤러 (2027-01-02)
      게임 화면의 QR 로 열림(?id=코드). 휴대폰 자이로·가속도를 장갑 센서와 같은 줄("버튼,ax,ay,az,gx,gy,gz", MPU-6050 단위)로 바꿔
      WebRTC(PeerJS)로 게임에 보냄. 게임(sensor.gd)은 장갑과 똑같이 에어마우스로 읽음. -->
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
+  /* 2027-01-02 사용자: 실제 장갑 컨트롤러(검은 니트 장갑 + 손등 기판, 주황 상자 위 사진) 느낌으로 화면을 그림 */
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:#0a0c1c;color:#fff;font:16px/1.45 -apple-system,"Apple SD Gothic Neo","Pretendard",sans-serif;
+  html,body{margin:0;height:100%;color:#fff;font:16px/1.45 -apple-system,"Apple SD Gothic Neo","Pretendard",sans-serif;
     overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  body{display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
-  h1{font-size:18px;font-weight:500;margin:0 0 4px}
-  .st{color:rgba(255,255,255,.7);font-size:14px;min-height:1.45em}
-  .st.ok{color:#8fb0ff}
-  .start{margin:auto 0;display:flex;flex-direction:column;gap:14px;text-align:center}
-  .start p{margin:0;color:rgba(255,255,255,.75)}
-  button{font:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:14px 16px}
-  button:active{background:rgba(51,102,255,.5)}
-  .go{font-size:20px;padding:20px;background:#3366ff;border-color:#3366ff}
-  .pad{display:none;flex:1;flex-direction:column;gap:12px;margin-top:14px;min-height:0}
+  html{background:#d9480f}
+  body{display:flex;flex-direction:column;align-items:center;gap:10px;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+    /* 주황 플라스틱 상자 격자 */
+    background-color:#d9480f;
+    background-image:
+      repeating-linear-gradient(45deg,#ffa51f 0 7px,transparent 7px 38px),
+      repeating-linear-gradient(-45deg,#ffa51f 0 7px,transparent 7px 38px),
+      radial-gradient(circle at 50% 45%,#f0601a,#c23a0c 75%);}
+  .top{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+  h1{font-size:15px;font-weight:600;margin:0;padding:6px 14px;background:#111;border-radius:999px;letter-spacing:.02em}
+  .st{font-size:13px;min-height:1.45em;padding:4px 12px;background:rgba(0,0,0,.72);border-radius:999px;text-align:center}
+  .st.ok{color:#9dff9d}
+  .glove{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+  .glove svg{height:100%;max-height:520px;width:auto;max-width:100%;filter:drop-shadow(0 10px 14px rgba(80,20,0,.45))}
+  #led{transition:opacity .06s}
+  .ctl{width:100%;max-width:460px;display:flex;flex-direction:column;gap:8px}
+  button{font:inherit;color:#fff;background:#121212;border:1.5px solid #121212;border-radius:16px;padding:13px 14px;
+    box-shadow:0 3px 0 rgba(0,0,0,.35)}
+  button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+  button:disabled{opacity:.5}
+  .go{font-size:20px;font-weight:600;padding:18px}
+  .row{display:flex;gap:8px}
+  .row button{flex:1;font-size:14px;padding:11px 6px}
+  .row button.on{background:#fff;color:#111;border-color:#fff}
+  .tip{font-size:12.5px;margin:0;padding:6px 10px;background:rgba(0,0,0,.6);border-radius:12px;text-align:center}
+  .pad{display:none}
   .on .pad{display:flex}
   .on .start{display:none}
-  .hold{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:24px;
-    border:1.5px solid rgba(255,255,255,.25);background:radial-gradient(circle at 50% 40%,rgba(51,102,255,.28),rgba(51,102,255,.06));
-    font-size:20px;touch-action:none}
-  .hold.down{background:radial-gradient(circle at 50% 40%,rgba(51,102,255,.75),rgba(51,102,255,.3));border-color:#8fb0ff}
-  .row{display:flex;gap:10px}
-  .row button{flex:1;font-size:15px;padding:12px 8px}
-  .row button.on{background:rgba(51,102,255,.45);border-color:#8fb0ff}
-  .tip{font-size:13px;color:rgba(255,255,255,.55);margin:0}
+  .start p{margin:0 0 2px;font-size:14px;text-align:center;padding:6px 10px;background:rgba(0,0,0,.6);border-radius:12px}
 </style>
 </head>
 <body>
-  <h1>별똥별 컨트롤러</h1>
-  <div class="st" id="st">게임 화면의 QR 로 들어오세요</div>
+  <div class="top">
+    <h1>별똥별 컨트롤러</h1>
+    <div class="st" id="st">게임 화면의 QR 로 들어오세요</div>
+  </div>
 
-  <div class="start">
+  <!-- 장갑: 손가락 끝 = 휴대폰 윗변 = 가리키는 쪽 -->
+  <div class="glove" aria-hidden="true">
+    <svg viewBox="0 0 300 430">
+      <defs>
+        <pattern id="knit" width="5" height="6" patternUnits="userSpaceOnUse">
+          <rect width="5" height="6" fill="#151515"/>
+          <path d="M0 0 L2.5 3 L5 0 M0 3 L2.5 6 L5 3" stroke="#262626" stroke-width="1" fill="none"/>
+        </pattern>
+        <pattern id="rib" width="5" height="4" patternUnits="userSpaceOnUse">
+          <rect width="5" height="4" fill="#121212"/>
+          <rect x="0" width="2" height="4" fill="#232323"/>
+        </pattern>
+        <pattern id="holes" width="7" height="7" patternUnits="userSpaceOnUse">
+          <rect width="7" height="7" fill="#1c1f22"/>
+          <circle cx="3.5" cy="3.5" r="1.7" fill="#8a7a3a"/>
+          <circle cx="3.5" cy="3.5" r=".8" fill="#0d0f10"/>
+        </pattern>
+        <radialGradient id="glow"><stop offset="0" stop-color="#ff3b3b" stop-opacity=".9"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>
+      </defs>
+      <!-- 장갑 -->
+      <g fill="url(#knit)" stroke="url(#knit)" stroke-linecap="round">
+        <line x1="94" y1="190" x2="92" y2="72" stroke-width="40"/>
+        <line x1="136" y1="185" x2="137" y2="42" stroke-width="41"/>
+        <line x1="178" y1="188" x2="181" y2="58" stroke-width="40"/>
+        <line x1="214" y1="205" x2="220" y2="104" stroke-width="36"/>
+        <line x1="86" y1="275" x2="30" y2="196" stroke-width="40"/>
+        <rect x="70" y="160" width="166" height="180" rx="48" stroke="none"/>
+      </g>
+      <rect x="88" y="318" width="132" height="100" rx="10" fill="url(#rib)"/>
+      <!-- 손등 기판 -->
+      <g transform="translate(103 190)">
+        <rect x="-3" y="-3" width="106" height="106" rx="5" fill="#0b0c0d"/>
+        <rect width="100" height="100" rx="4" fill="url(#holes)"/>
+        <!-- 검은 보드 + USB-C -->
+        <rect x="6" y="12" width="40" height="34" rx="2" fill="#0e0f10" stroke="#2b2e31"/>
+        <rect x="1" y="22" width="12" height="10" rx="3" fill="#c9ced3"/>
+        <rect x="24" y="22" width="12" height="12" fill="#1a1a1a" transform="rotate(45 30 28)"/>
+        <!-- 파란 센서 모듈 -->
+        <rect x="52" y="4" width="42" height="52" rx="2" fill="#1f4f9e" stroke="#143a78"/>
+        <rect x="66" y="0" width="14" height="9" rx="3" fill="#c9ced3"/>
+        <rect x="65" y="22" width="14" height="14" fill="#15181c"/>
+        <g fill="#f2c94c"><circle cx="56" cy="50" r="1.6"/><circle cx="62" cy="50" r="1.6"/><circle cx="68" cy="50" r="1.6"/><circle cx="74" cy="50" r="1.6"/><circle cx="80" cy="50" r="1.6"/><circle cx="86" cy="50" r="1.6"/></g>
+        <!-- 노란 핀 줄 -->
+        <g fill="#f5d142"><rect x="40" y="70" width="4" height="4"/><rect x="47" y="70" width="4" height="4"/><rect x="54" y="70" width="4" height="4"/><rect x="61" y="70" width="4" height="4"/><rect x="68" y="70" width="4" height="4"/><rect x="75" y="70" width="4" height="4"/><rect x="82" y="70" width="4" height="4"/></g>
+        <path d="M14 62 q6 -10 12 0 t12 0" stroke="#d33" stroke-width="1.6" fill="none"/>
+        <rect x="46" y="84" width="5" height="11" rx="1" fill="#d7d7d7"/>
+        <!-- 빨간 LED (보낼 때 깜빡) -->
+        <circle id="ledglow" cx="38" cy="52" r="11" fill="url(#glow)" opacity=".25"/>
+        <circle id="led" cx="38" cy="52" r="2.6" fill="#ff2a2a" opacity=".35"/>
+        <!-- 나사 -->
+        <g fill="#cfd3d6" stroke="#8d9296"><circle cx="4" cy="4" r="3.6"/><circle cx="96" cy="4" r="3.6"/><circle cx="4" cy="96" r="3.6"/><circle cx="96" cy="96" r="3.6"/></g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="ctl start">
     <p>휴대폰 윗부분으로 화면을 가리키듯 들면<br>손이 따라 별을 가리켜요.</p>
     <button class="go" id="go">시작</button>
   </div>
 
-  <div class="pad">
-    <div class="hold down" id="hold">휴대폰 윗부분으로<br>화면을 가리키세요</div>
+  <div class="ctl pad">
     <button id="center">가운데 맞추기 — 화면 가운데를 가리키고 누르세요</button>
     <div class="row">
       <button id="fx">좌우 반대</button>
@@ -96,7 +163,12 @@
     const k = IOS ? -G : G;
     conn.send([btn, clamp(a.x * k), clamp(a.y * k), clamp(a.z * k), clamp(gx * W), clamp(gy * W), clamp(gz * W)].join(","));
     lines++;
+    if (lines % 4 === 0) blink();
   }
+  // 손등 LED: 값을 보내는 동안 깜빡
+  const led = document.getElementById("led"), ledg = document.getElementById("ledglow");
+  let ledOn = false;
+  function blink() { ledOn = !ledOn; led.style.opacity = ledOn ? 1 : .35; ledg.style.opacity = ledOn ? 1 : .25; }
 
   async function begin() {
     $("#go").disabled = true;
