@@ -91,7 +91,10 @@
     // 좌우 반대 = 중력 축 회전(좌우 휘두르기) 부호, 위아래 반대 = x축 회전 부호 → 게임에서 안 바꿔도 되게 여기서 뒤집음
     if (opt.fx) { gy = -gy; gz = -gz; }
     if (opt.fy) { gx = -gx; }
-    conn.send([btn, clamp(a.x * G), clamp(a.y * G), clamp(a.z * G), clamp(gx * W), clamp(gy * W), clamp(gz * W)].join(","));
+    // 2027-01-02 아이폰 사파리는 accelerationIncludingGravity 부호가 표준(화면 위로 눕히면 z = +9.8)과 반대 →
+    // 게임이 중력 방향으로 좌우를 정해서 좌우가 반대로 갔음(사용자). 아이폰이면 뒤집어 보냄.
+    const k = IOS ? -G : G;
+    conn.send([btn, clamp(a.x * k), clamp(a.y * k), clamp(a.z * k), clamp(gx * W), clamp(gy * W), clamp(gz * W)].join(","));
     lines++;
   }
 
