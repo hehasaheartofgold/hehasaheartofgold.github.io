@@ -50,8 +50,9 @@
     <div class="row">
       <button id="fx">좌우 반대</button>
       <button id="fy">위아래 반대</button>
+      <button id="sw">축 바꾸기</button>
     </div>
-    <p class="tip">점이 반대로 가면 '반대'를 켜세요. 조금씩 밀리면 '가운데 맞추기'.</p>
+    <p class="tip">위아래로 기울였는데 좌우로 가면 '축 바꾸기', 반대로 가면 '반대'. 조금씩 밀리면 '가운데 맞추기'.</p>
   </div>
 
 <script>
@@ -62,13 +63,14 @@
   const say = (t, ok) => { st.textContent = t; st.classList.toggle("ok", !!ok); };
   if (!id) { $("#go").disabled = true; return; }
 
-  // 반대 설정은 이 휴대폰에 저장 (기종마다 부호가 다를 수 있어서)
-  const opt = JSON.parse(localStorage.getItem("sgPhone") || '{"fx":false,"fy":false}');
-  const save = () => localStorage.setItem("sgPhone", JSON.stringify(opt));
-  const paint = () => { $("#fx").classList.toggle("on", opt.fx); $("#fy").classList.toggle("on", opt.fy); };
+  // 반대·축 설정은 이 휴대폰에 저장 (기종마다 다를 수 있어서). 2027-01-02 축 문제 고치며 새 이름(sgPhone2)으로 — 예전 설정은 버림
+  const opt = Object.assign({ fx: false, fy: false, sw: false }, JSON.parse(localStorage.getItem("sgPhone2") || "{}"));
+  const save = () => localStorage.setItem("sgPhone2", JSON.stringify(opt));
+  const paint = () => { for (const k of ["fx", "fy", "sw"]) $("#" + k).classList.toggle("on", opt[k]); };
   paint();
 
   let peer = null, conn = null, btn = 0, lines = 0;
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const G = 16384 / 9.80665;   // m/s² → MPU-6050 가속도(±2g)
   const W = 131;               // °/초 → MPU-6050 자이로(±250°/초)
   const clamp = v => Math.max(-32768, Math.min(32767, Math.round(v)));
@@ -77,10 +79,16 @@
     if (!conn || !conn.open) return;
     const a = e.accelerationIncludingGravity, r = e.rotationRate;
     if (!a || a.x == null || !r || r.alpha == null) return;
-    // 휴대폰 축: x 오른쪽, y 윗변, z 화면 바깥. rotationRate beta = x축, gamma = y축, alpha = z축(°/초)
+    // 휴대폰 축: x 오른쪽, y 윗변, z 화면 바깥.
+    // rotationRate(°/초): 표준(안드로이드 크롬)은 alpha = z축, beta = x축, gamma = y축인데
+    // 아이폰 사파리는 alpha = x축, beta = y축, gamma = z축으로 줌 → 2027-01-02 실제 폰(사용자)에서
+    // 위아래로 기울이면 좌우로, 좌우로 돌리면 위아래로 감(축이 바뀜). 아이폰이면 사파리 순서로 읽고, '축 바꾸기'는 그 반대.
+    // (바로 전에 부호를 뒤집었던 건 잘못 짚은 것 — 되돌림)
+    const iosOrder = IOS !== opt.sw;
+    let gx, gy, gz;
+    if (iosOrder) { gx = r.alpha; gy = r.beta; gz = r.gamma; }
+    else { gx = r.beta; gy = r.gamma; gz = r.alpha; }
     // 좌우 반대 = 중력 축 회전(좌우 휘두르기) 부호, 위아래 반대 = x축 회전 부호 → 게임에서 안 바꿔도 되게 여기서 뒤집음
-    // 2027-01-02 실제 폰(사용자)으로 해 보니 좌우·상하가 둘 다 반대 → 기본을 뒤집음. '반대' 버튼은 여기서 한 번 더 뒤집기
-    let gx = -r.beta, gy = -r.gamma, gz = -r.alpha;
     if (opt.fx) { gy = -gy; gz = -gz; }
     if (opt.fy) { gx = -gx; }
     conn.send([btn, clamp(a.x * G), clamp(a.y * G), clamp(a.z * G), clamp(gx * W), clamp(gy * W), clamp(gz * W)].join(","));
@@ -132,6 +140,7 @@
   $("#center").addEventListener("click", () => { if (conn && conn.open) conn.send("cmd:center"); if (navigator.vibrate) navigator.vibrate(30); });
   $("#fx").addEventListener("click", () => { opt.fx = !opt.fx; save(); paint(); });
   $("#fy").addEventListener("click", () => { opt.fy = !opt.fy; save(); paint(); });
+  $("#sw").addEventListener("click", () => { opt.sw = !opt.sw; save(); paint(); if (conn && conn.open) conn.send("cmd:center"); });
 })();
 </script>
 </body>
