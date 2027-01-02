@@ -1,7 +1,7 @@
 /* 폰트: DOSGothic — 소파 게임과 같은 폰트 (2026-11-12, game series/offline/sofa/sofa/fonts/에서 복사) */
 @font-face{
   font-family:'DOSGothic';
-  src:url('fonts/DOSGothic.ttf') format('truetype');
+  src:url('fonts/DOSGothic-sub.woff2') format('woff2');   /* 2027-01-02: 영문·기호 + 자주 쓰는 한글 2350자만 남김(8.3MB → 37KB). 나중 랭킹 이름 입력도 됨 */
   font-display:swap;
 }
 :root{
