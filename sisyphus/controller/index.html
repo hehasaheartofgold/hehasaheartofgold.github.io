@@ -8,7 +8,7 @@
 <!-- Being Sisyphus — 휴대폰 컨트롤러 (2027-01-02)
      게임 화면의 QR 로 열림(?id=코드). 벽돌 앞면 그림(사용자 시안 확정: 기하학적, 글자 없음, 시멘트 질감, 양 끝 홈 = ㅍ자,
      구멍은 버튼에 가려질 만한 크기, 빨간 버튼은 가운데, 단색).
-     휴대폰을 흔들면 한 번 세게 움직일 때마다 스페이스 한 번("tap:Space") — 웹판 게임은 스페이스를 빨리 누를수록 빨리 밂.
+     휴대폰을 흔들면 위로 한 번·아래로 한 번 뒤집힐 때마다 스페이스 한 번("tap:Space") — 웹판 게임은 스페이스를 빨리 누를수록 빨리 밂.
      빨간 버튼 = 스페이스(시작·다시 하기). 아래 띠 = 흔든 세기(흰 줄을 넘으면 한 번). -->
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="../../phone-controller/phone.js"></script>
@@ -46,16 +46,20 @@
     </g>
     <rect x="42" y="382" width="760" height="8" fill="#38332e"/>
     <rect id="bar" x="42" y="382" width="0" height="8" fill="#ff8a3d"/>
-    <rect x="517" y="378" width="3" height="12" fill="#fff" opacity=".85"/>
+    <rect x="387" y="378" width="3" height="12" fill="#fff" opacity=".85"/>
   </svg>
 </div>
 <script>
 (function () {
   const link = PhoneLink("sisyphus");
   const svg = document.querySelector("svg"), brick = document.getElementById("brick"), bar = document.getElementById("bar");
-  const HI = 11, LO = 4, SPAN = HI * 1.6;   // m/s² (중력 뺀 흔들림) — HI 넘으면 한 번, LO 밑으로 내려와야 다음
-  const W = 760, MARK = 517 - 42;           // 흰 줄 = HI 자리 (760 × 1/1.6 ≈ 475)
-  let armed = true, lastTap = 0, peaks = [];
+  // 2027-01-02 고침(사용자: 계속 흔들면 전진을 안 함): 예전엔 흔들림 크기가 11을 넘으면 한 번, 4 밑으로 내려와야 다음이었는데
+  // 쉬지 않고 흔들면 4 밑으로 거의 안 내려가 첫 번 뒤로 막혔음. 이제 가장 많이 움직이는 축을 잡아
+  // 그 축 값이 +T 위 ↔ −T 아래로 뒤집힐 때마다 한 번(위로 한 번, 아래로 한 번) — 왕복마다 계속 들어감.
+  const T = 6, SPAN = T * 2.2;              // m/s² (중력 뺀 흔들림)
+  const W = 760;                            // 흰 줄 = T 자리 (760 / 2.2 ≈ 345)
+  let side = 0, lastTap = 0, peaks = [];
+  const energy = [0, 0, 0];
   let gx = 0, gy = 0, gz = 0, gInit = false;
 
   function tap() {
@@ -75,10 +79,12 @@
       gx += (g.x - gx) * .08; gy += (g.y - gy) * .08; gz += (g.z - gz) * .08;
       x = g.x - gx; y = g.y - gy; z = g.z - gz;
     }
-    const m = Math.hypot(x, y, z), t = performance.now();
-    peaks.push([t, m]);
-    if (armed && m > HI && t - lastTap > 90) { armed = false; lastTap = t; tap(); }
-    else if (!armed && m < LO) armed = true;
+    const v = [x, y, z], t = performance.now();
+    for (let i = 0; i < 3; i++) energy[i] += (Math.abs(v[i]) - energy[i]) * .05;
+    const k = energy.indexOf(Math.max(...energy)), s = v[k];
+    peaks.push([t, Math.abs(s)]);
+    const dir = s > T ? 1 : s < -T ? -1 : 0;
+    if (dir && dir !== side && t - lastTap > 70) { side = dir; lastTap = t; tap(); }
   }
 
   // 아래 띠: 최근 0.5초 동안 가장 세게 흔든 정도
