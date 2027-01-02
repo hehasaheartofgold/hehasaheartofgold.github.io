@@ -40,12 +40,12 @@
   <div class="st" id="st">게임 화면의 QR 로 들어오세요</div>
 
   <div class="start">
-    <p>휴대폰 윗부분으로 화면을 가리키듯 들고,<br>누르고 있는 동안 손이 별을 가리켜요.</p>
+    <p>휴대폰 윗부분으로 화면을 가리키듯 들면<br>손이 따라 별을 가리켜요.</p>
     <button class="go" id="go">시작</button>
   </div>
 
   <div class="pad">
-    <div class="hold" id="hold">누르고 있으면<br>손을 뻗어요</div>
+    <div class="hold down" id="hold">휴대폰 윗부분으로<br>화면을 가리키세요</div>
     <button id="center">가운데 맞추기 — 화면 가운데를 가리키고 누르세요</button>
     <div class="row">
       <button id="fx">좌우 반대</button>
@@ -69,7 +69,7 @@
   const paint = () => { for (const k of ["fx", "fy", "sw"]) $("#" + k).classList.toggle("on", opt[k]); };
   paint();
 
-  let peer = null, conn = null, btn = 0, lines = 0;
+  let peer = null, conn = null, btn = 1, lines = 0;   // 2027-01-02 사용자: 누르고 있을 때만 손 → 항상 뻗기(btn 늘 1)
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const G = 16384 / 9.80665;   // m/s² → MPU-6050 가속도(±2g)
   const W = 131;               // °/초 → MPU-6050 자이로(±250°/초)
@@ -134,12 +134,6 @@
   }, 2000);
 
   $("#go").addEventListener("click", begin);
-  const hold = $("#hold");
-  const press = v => e => { e.preventDefault(); btn = v; hold.classList.toggle("down", !!v); };
-  hold.addEventListener("pointerdown", press(1));
-  hold.addEventListener("pointerup", press(0));
-  hold.addEventListener("pointercancel", press(0));
-  hold.addEventListener("pointerleave", press(0));
   $("#center").addEventListener("click", () => { if (conn && conn.open) conn.send("cmd:center"); if (navigator.vibrate) navigator.vibrate(30); });
   $("#fx").addEventListener("click", () => { opt.fx = !opt.fx; save(); paint(); });
   $("#fy").addEventListener("click", () => { opt.fy = !opt.fy; save(); paint(); });
