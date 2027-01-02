@@ -62,11 +62,27 @@
   const energy = [0, 0, 0];
   let gx = 0, gy = 0, gz = 0, gInit = false;
 
-  function tap() {
-    link.send("tap:Space");
+  // 2027-01-02 고침(사용자: 일정하게 흔드는데 일정한 시간마다 끊기는 느낌): 웹판 게임은 스페이스 한 번에 0.1초만 움직이고
+  // 0.5초마다 누른 횟수를 다시 셈 → 흔들 때마다(0.2초 간격) 한 번 보내면 움직였다 멈췄다 함.
+  // 이제 흔드는 중(마지막 뒤집힘이 0.35초 안)이면 스페이스를 고르게 계속 보냄: 간격은 늘 0.095초 이하(안 멈추게),
+  // 빨리 흔들수록(최근 1초 뒤집힘 수) 0.055초까지 좁혀 더 빨리 밂. 흔들기를 멈추면 바로 멈춤.
+  let flips = [];
+  function kick() {
     brick.classList.add("kick");
     setTimeout(() => brick.classList.remove("kick"), 60);
   }
+  function tap() { flips.push(performance.now()); kick(); }   // 뒤집힘 한 번 = 흔드는 중이라는 표시
+  (function pump() {
+    const t = performance.now();
+    while (flips.length && t - flips[0] > 1000) flips.shift();
+    const shaking = flips.length && t - flips[flips.length - 1] < 350;
+    let wait = 60;
+    if (shaking) {
+      link.send("tap:Space");
+      wait = Math.max(55, Math.min(95, 95 - (flips.length - 3) * 8));
+    }
+    setTimeout(pump, wait);
+  })();
 
   function onMotion(e) {
     let x, y, z;
