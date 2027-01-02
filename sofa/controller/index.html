@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#15132b">
+<title>소파 컨트롤러</title>
+<!-- 소파 게임 — 휴대폰 컨트롤러 (2027-01-02)
+     게임 화면의 QR 로 열림(?id=코드). 버튼 상자를 위에서 본 그림(사용자 시안 확정: 기하학적, 글자 없음, 클램프 없음, 나무결, 단색 버튼).
+     누운 사람 기준 왼쪽 초록 = 왼발(←), 오른쪽 파랑 = 오른발(→). 누르고 있기 = 발 딛기, 떼기 = 행동(게임 규칙 그대로).
+     두 엄지로 동시에 누를 수 있게 손가락마다 따로 셈. -->
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../../phone-controller/phone.js"></script>
+<link rel="stylesheet" href="../../phone-controller/phone.css">
+<style>
+  html,body{background:#15132b}
+  .btn .ring{opacity:0}
+  .btn.down .ring{opacity:1}
+  .btn.down .cap{transform:scale(.94)}
+  .btn .cap{transform-box:fill-box;transform-origin:center}
+</style>
+</head>
+<body>
+<div class="stage">
+  <svg viewBox="0 0 844 390" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <pattern id="wood" width="844" height="26" patternUnits="userSpaceOnUse">
+        <rect width="844" height="26" fill="#e0c49b"/>
+        <path d="M0 6 C140 3 300 10 470 6 S720 4 844 7" stroke="#d3b284" stroke-width="1.4" fill="none" opacity=".7"/>
+        <path d="M0 15 C120 17 280 13 430 16 S700 18 844 14" stroke="#d8b98c" stroke-width="1" fill="none" opacity=".6"/>
+        <path d="M0 22 C200 21 360 24 520 22 S760 21 844 23" stroke="#d1af80" stroke-width=".8" fill="none" opacity=".5"/>
+      </pattern>
+    </defs>
+    <rect x="20" y="12" width="804" height="366" fill="url(#wood)"/>
+    <g class="btn" data-key="ArrowLeft">
+      <circle class="ring" cx="246" cy="195" r="142" fill="none" stroke="#5cff74" stroke-width="7"/>
+      <circle cx="246" cy="195" r="128" fill="#0f0f0f"/>
+      <circle class="cap" cx="246" cy="195" r="100" fill="#27c24a"/>
+    </g>
+    <g class="btn" data-key="ArrowRight">
+      <circle class="ring" cx="598" cy="195" r="142" fill="none" stroke="#6fb4ff" stroke-width="7"/>
+      <circle cx="598" cy="195" r="128" fill="#0f0f0f"/>
+      <circle class="cap" cx="598" cy="195" r="100" fill="#2f86ea"/>
+    </g>
+  </svg>
+</div>
+<script>
+(function () {
+  const link = PhoneLink("sofa", { onOpen: resend, onClose: () => {} });
+  const btns = [...document.querySelectorAll(".btn")];
+  const touching = new Map();   // pointerId → 버튼
+  const down = new Set();
+
+  function sync() {
+    const now = new Set(touching.values());
+    btns.forEach(b => {
+      const on = now.has(b), was = down.has(b);
+      b.classList.toggle("down", on);
+      if (on && !was) { down.add(b); link.send("kd:" + b.dataset.key); if (navigator.vibrate) navigator.vibrate(15); }
+      if (!on && was) { down.delete(b); link.send("ku:" + b.dataset.key); }
+    });
+  }
+  function resend() { down.forEach(b => link.send("kd:" + b.dataset.key)); }   // 다시 연결되면 누르고 있는 것 알려 줌
+
+  // 버튼 판정은 손가락 위치로(큰 원 안이면 그 버튼) — 손가락이 미끄러져도 따라감
+  const hit = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest(".btn") : null;
+  };
+  addEventListener("pointerdown", e => { const b = hit(e.clientX, e.clientY); if (b) { touching.set(e.pointerId, b); sync(); } });
+  addEventListener("pointermove", e => {
+    if (!touching.has(e.pointerId)) return;
+    const b = hit(e.clientX, e.clientY);
+    if (b) touching.set(e.pointerId, b); else touching.delete(e.pointerId);
+    sync();
+  });
+  const up = e => { if (touching.delete(e.pointerId)) sync(); };
+  addEventListener("pointerup", up);
+  addEventListener("pointercancel", up);
+  addEventListener("blur", () => { touching.clear(); sync(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { touching.clear(); sync(); } });
+})();
+</script>
+</body>
+</html>

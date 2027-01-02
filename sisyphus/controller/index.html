@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d1a17">
+<title>시지프스 컨트롤러</title>
+<!-- Being Sisyphus — 휴대폰 컨트롤러 (2027-01-02)
+     게임 화면의 QR 로 열림(?id=코드). 벽돌 앞면 그림(사용자 시안 확정: 기하학적, 글자 없음, 시멘트 질감, 양 끝 홈 = ㅍ자,
+     구멍은 버튼에 가려질 만한 크기, 빨간 버튼은 가운데, 단색).
+     휴대폰을 흔들면 한 번 세게 움직일 때마다 스페이스 한 번("tap:Space") — 웹판 게임은 스페이스를 빨리 누를수록 빨리 밂.
+     빨간 버튼 = 스페이스(시작·다시 하기). 아래 띠 = 흔든 세기(흰 줄을 넘으면 한 번). -->
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../../phone-controller/phone.js"></script>
+<link rel="stylesheet" href="../../phone-controller/phone.css">
+<style>
+  html,body{background:#1d1a17}
+  #brick{transition:transform .12s ease-out}
+  #brick.kick{transform:translateY(-10px);transition:transform .04s}
+  #cap{transform-box:fill-box;transform-origin:center}
+  .push #cap{transform:scale(.94)}
+</style>
+</head>
+<body>
+<div class="stage">
+  <svg viewBox="0 0 844 390" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <filter id="concrete" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" result="n"/>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 .9" result="dots"/>
+        <feComposite in="dots" in2="SourceGraphic" operator="in" result="d"/>
+        <feFlood flood-color="#6f6c65"/><feComposite in2="d" operator="in" result="dark"/>
+        <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="dark"/></feMerge>
+      </filter>
+    </defs>
+    <g id="brick">
+      <path d="M42 10 H802 V130 H756 V260 H802 V380 H42 V260 H88 V130 H42 Z" fill="#a8a59e" stroke="#a8a59e" stroke-width="8" stroke-linejoin="round" filter="url(#concrete)"/>
+      <g fill="#1d1a17">
+        <rect x="110" y="95" width="130" height="200" rx="30"/>
+        <rect x="604" y="95" width="130" height="200" rx="30"/>
+      </g>
+      <g id="red">
+        <circle cx="422" cy="195" r="134" fill="#0f0f0f"/>
+        <circle id="cap" cx="422" cy="195" r="107" fill="#e8281e"/>
+      </g>
+    </g>
+    <rect x="42" y="382" width="760" height="8" fill="#38332e"/>
+    <rect id="bar" x="42" y="382" width="0" height="8" fill="#ff8a3d"/>
+    <rect x="517" y="378" width="3" height="12" fill="#fff" opacity=".85"/>
+  </svg>
+</div>
+<script>
+(function () {
+  const link = PhoneLink("sisyphus");
+  const svg = document.querySelector("svg"), brick = document.getElementById("brick"), bar = document.getElementById("bar");
+  const HI = 11, LO = 4, SPAN = HI * 1.6;   // m/s² (중력 뺀 흔들림) — HI 넘으면 한 번, LO 밑으로 내려와야 다음
+  const W = 760, MARK = 517 - 42;           // 흰 줄 = HI 자리 (760 × 1/1.6 ≈ 475)
+  let armed = true, lastTap = 0, peaks = [];
+  let gx = 0, gy = 0, gz = 0, gInit = false;
+
+  function tap() {
+    link.send("tap:Space");
+    brick.classList.add("kick");
+    setTimeout(() => brick.classList.remove("kick"), 60);
+  }
+
+  function onMotion(e) {
+    let x, y, z;
+    const a = e.acceleration;
+    if (a && a.x != null) { x = a.x; y = a.y; z = a.z; }
+    else {   // 중력 포함 값만 주는 기기: 느리게 따라가는 평균(= 중력)을 뺌
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.x == null) return;
+      if (!gInit) { gx = g.x; gy = g.y; gz = g.z; gInit = true; }
+      gx += (g.x - gx) * .08; gy += (g.y - gy) * .08; gz += (g.z - gz) * .08;
+      x = g.x - gx; y = g.y - gy; z = g.z - gz;
+    }
+    const m = Math.hypot(x, y, z), t = performance.now();
+    peaks.push([t, m]);
+    if (armed && m > HI && t - lastTap > 90) { armed = false; lastTap = t; tap(); }
+    else if (!armed && m < LO) armed = true;
+  }
+
+  // 아래 띠: 최근 0.5초 동안 가장 세게 흔든 정도
+  (function draw() {
+    const t = performance.now();
+    while (peaks.length && t - peaks[0][0] > 500) peaks.shift();
+    const p = peaks.reduce((s, q) => Math.max(s, q[1]), 0);
+    bar.setAttribute("width", Math.min(1, p / SPAN) * W);
+    requestAnimationFrame(draw);
+  })();
+
+  // 처음 손댈 때 움직임 센서 켜기 (아이폰은 이때만 허락을 물어봄)
+  let sensing = false;
+  async function sense() {
+    if (sensing) return;
+    sensing = true;
+    try {
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        const p = await DeviceMotionEvent.requestPermission();
+        if (p !== "granted") { sensing = false; return; }
+      }
+      addEventListener("devicemotion", onMotion);
+    } catch (e) { sensing = false; }
+  }
+  addEventListener("pointerdown", sense);
+
+  // 빨간 버튼 = 스페이스 (시작·다시 하기)
+  const red = document.getElementById("red");
+  red.addEventListener("pointerdown", e => {
+    svg.classList.add("push");
+    link.send("tap:Space");
+    if (navigator.vibrate) navigator.vibrate(20);
+  });
+  const rel = () => svg.classList.remove("push");
+  addEventListener("pointerup", rel);
+  addEventListener("pointercancel", rel);
+})();
+</script>
+</body>
+</html>

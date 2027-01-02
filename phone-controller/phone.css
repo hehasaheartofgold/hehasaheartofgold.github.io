@@ -1,0 +1,12 @@
+/* 휴대폰 컨트롤러 공용 (2027-01-02) — 가로 그림을 화면에 꽉 차게, 세로로 들면 90° 돌림 */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.stage{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh}
+@media (orientation:portrait){
+  .stage{width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
+}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ph-dot{position:absolute;left:12px;top:12px;width:10px;height:10px;border-radius:50%;background:#888;opacity:.7;z-index:2}
+.ph-dot::after{content:"";position:absolute;inset:-14px}
+.ph-dot[data-s="ok"]{background:#4cd964}
+.ph-dot[data-s="err"]{background:#ff3b30}
