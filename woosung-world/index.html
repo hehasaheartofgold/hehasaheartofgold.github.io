@@ -63,6 +63,10 @@
         productName: "woosung world",
         productVersion: "0.1.0",
         showBanner: unityShowBanner,
+        // 2027-01-02: 마우스 고정(포인터 잠금)이 거절돼도 경고창으로 게임을 멈추지 않게 — 다시 클릭하면 됨
+        errorHandler: function(err, url, line) {
+          return /pointer ?lock/i.test(String(err && err.message || err));
+        },
         // errorHandler: function(err, url, line) {
         //    alert("error " + err + " occurred at line " + line);
         //    // Return 'true' if you handled this error and don't want Unity
